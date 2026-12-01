@@ -46,11 +46,12 @@ constexpr int32_t kLeftStart = 145, kLeftEnd = 215;  // 145 = lower end
 constexpr int32_t kRightStart = 325, kRightEnd = 35;  // 35 = lower end
 constexpr int32_t kBottomStart = 55, kBottomEnd = 125;
 
-constexpr int32_t kRingsX = 160, kRingsY = 98;
+constexpr int32_t kRingsX = 156, kRingsY = 98;
 constexpr int32_t kRingWidth = 6;
 constexpr int32_t kRingDiameters[] = {56, 42, 28};  // RPM, temperature, voltage
 
-constexpr int32_t kClockX = 78;
+constexpr int32_t kClockX = 85;
+constexpr int32_t kLeftColumnX = 32, kRightColumnX = 208;  // Kept clear of the edge arcs
 constexpr int32_t kHoursY = 98, kMinutesY = 150;
 
 constexpr int kGradientSegments = 14;
@@ -58,7 +59,7 @@ constexpr int kGradientSegments = 14;
 /************************************************************************************
  *            Fonts
  ************************************************************************************/
-constexpr int32_t kClockFontSize = 56;
+constexpr int32_t kClockFontSize = 52;
 constexpr int32_t kValueFontSize = 16;
 
 const lv_font_t *smallFont = &lv_font_montserrat_14;  // Built-in; also has the LV_SYMBOL_* icons
@@ -207,10 +208,10 @@ lv_obj_t *makeSideColumn(lv_obj_t *parent, int32_t x, const char *caption, uint3
 // One row under the rings: a coloured bullet and a value.
 lv_obj_t *makeStatRow(lv_obj_t *parent, int32_t y, uint32_t color) {
     lv_obj_t *bullet = makeLabel(parent, smallFont, color, LV_SYMBOL_BULLET);
-    lv_obj_align(bullet, LV_ALIGN_TOP_LEFT, 134, y - 8);
+    lv_obj_align(bullet, LV_ALIGN_TOP_LEFT, 130, y - 8);
 
     lv_obj_t *value = makeLabel(parent, valueFont, kTextPrimary, "--");
-    lv_obj_align(value, LV_ALIGN_TOP_LEFT, 146, y - 10);
+    lv_obj_align(value, LV_ALIGN_TOP_LEFT, 142, y - 10);
     return value;
 }
 
@@ -265,8 +266,8 @@ void create(lv_obj_t *screen) {
     voltStat = makeStatRow(screen, 182, kVoltRing);
 
     // Side columns
-    tempSideValue = makeSideColumn(screen, 24, "ENG", kTempHot, "\xC2\xB0" "C");
-    voltSideValue = makeSideColumn(screen, 214, LV_SYMBOL_BATTERY_FULL, kVoltEdge, "V");
+    tempSideValue = makeSideColumn(screen, kLeftColumnX, "ENG", kTempHot, "\xC2\xB0" "C");
+    voltSideValue = makeSideColumn(screen, kRightColumnX, LV_SYMBOL_BATTERY_FULL, kVoltEdge, "V");
 
     // Ride time
     rideLabel = makeLabel(screen, valueFont, kTextSecondary, "0h00m");
