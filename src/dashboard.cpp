@@ -18,8 +18,9 @@ constexpr uint32_t kTrack = 0x2A2D33;  // Unfilled part of every arc/ring
 constexpr uint32_t kTextPrimary = 0xF2F2F2;
 constexpr uint32_t kTextSecondary = 0x9CA3AF;
 constexpr uint32_t kChipBackground = 0x1F2329;
-constexpr uint32_t kConnected = 0x4ADE80;     // WiFi icon when the OBD adapter answers
-constexpr uint32_t kDisconnected = 0x4B5563;  // WiFi icon otherwise
+constexpr uint32_t kConnected = 0x4ADE80;     // Link icon: OBD adapter answering (solid)
+constexpr uint32_t kConnecting = 0x3B82F6;    // Link icon: trying to connect (pulsing)
+constexpr uint32_t kDisconnected = 0x4B5563;  // Link icon: not using the adapter (solid)
 constexpr uint32_t kWarning = 0xF87171;       // Trouble code, RPM past redline
 
 constexpr uint32_t kLoadColor = 0x22C55E;     // Bottom arc
@@ -89,7 +90,7 @@ lv_obj_t *coolantSegments[kGradientSegments];
 lv_obj_t *rings[3];
 
 lv_obj_t *loadLabel, *timingLabel;
-lv_obj_t *wifiIcon;
+lv_obj_t *linkIcon;  // Bluetooth or WiFi symbol, matching the OBD adapter type
 lv_obj_t *rpmLabel, *rpmCaption;  // Caption shows "RPM", or the trouble code when the check engine light is on
 lv_obj_t *coolantValue, *intakeAirValue;
 lv_obj_t *voltStat, *mapStat, *throttleStat;
@@ -218,18 +219,42 @@ lv_obj_t *makeStatRow(lv_obj_t *parent, int32_t y, uint32_t color) {
     return value;
 }
 
-void showConnection(bool connected) {
-    static int8_t shown = -1;
-    if (shown == connected) return;
-    shown = connected;
-    lv_obj_set_style_text_color(wifiIcon, lv_color_hex(connected ? kConnected : kDisconnected), LV_PART_MAIN);
+void setOpacity(void *obj, int32_t opacity) { lv_obj_set_style_opa(static_cast<lv_obj_t *>(obj), static_cast<lv_opa_t>(opacity), LV_PART_MAIN); }
+
+// Solid green = connected, pulsing blue = trying to connect, solid grey = not using the adapter.
+void showConnection(bool connected, bool connecting) {
+    enum State : int8_t { kUnknown, kOff, kTrying, kOn };
+    static State shown = kUnknown;
+    const State state = connected ? kOn : (connecting ? kTrying : kOff);
+    if (state == shown) return;
+    shown = state;
+
+    lv_anim_delete(linkIcon, setOpacity);
+    lv_obj_set_style_opa(linkIcon, LV_OPA_COVER, LV_PART_MAIN);
+    const uint32_t color = state == kOn ? kConnected : (state == kTrying ? kConnecting : kDisconnected);
+    lv_obj_set_style_text_color(linkIcon, lv_color_hex(color), LV_PART_MAIN);
+
+    if (state == kTrying) {
+        // Fade out and back in, about once a second, until the state changes.
+        lv_anim_t pulse;
+        lv_anim_init(&pulse);
+        lv_anim_set_var(&pulse, linkIcon);
+        lv_anim_set_exec_cb(&pulse, setOpacity);
+        lv_anim_set_values(&pulse, LV_OPA_COVER, LV_OPA_10);
+        lv_anim_set_duration(&pulse, 500);
+        lv_anim_set_reverse_duration(&pulse, 500);
+        lv_anim_set_repeat_count(&pulse, LV_ANIM_REPEAT_INFINITE);
+        lv_anim_set_path_cb(&pulse, lv_anim_path_ease_in_out);
+        lv_anim_start(&pulse);
+    }
 }
 
-// No fault: grey "RPM". Check engine light on: red warning icon + first code, e.g. "P0301 +1".
-void showFault(uint8_t faultCount, const char *faultCode) {
+// No fault: grey "RPM" ("DEMO" while showing simulated values).
+// Check engine light on: red warning icon + first code, e.g. "P0301 +1".
+void showFault(uint8_t faultCount, const char *faultCode, bool isDemo) {
     char text[24];
     if (faultCount == 0) {
-        snprintf(text, sizeof(text), "RPM");
+        snprintf(text, sizeof(text), isDemo ? "DEMO" : "RPM");
     } else if (faultCount == 1) {
         snprintf(text, sizeof(text), LV_SYMBOL_WARNING " %s", faultCode);
     } else {
@@ -300,7 +325,7 @@ void create(lv_obj_t *screen) {
     lv_obj_set_clickable(captionRow, false);
     placeAt(captionRow, kCenter, kRpmCaptionY);
     rpmCaption = makeLabel(captionRow, smallFont, kTextSecondary, "RPM");
-    wifiIcon = makeLabel(captionRow, smallFont, kDisconnected, LV_SYMBOL_WIFI);
+    linkIcon = makeLabel(captionRow, smallFont, kDisconnected, OBD_USE_BLUETOOTH ? LV_SYMBOL_BLUETOOTH : LV_SYMBOL_WIFI);
 
     // Side columns
     coolantValue = makeSideColumn(screen, kLeftColumnX, "ENG", kCoolantHot, "\xC2\xB0" "C");
@@ -324,8 +349,8 @@ void create(lv_obj_t *screen) {
 void show(const VehicleData &d) {
     char text[24];
 
-    showConnection(d.obdConnected);
-    showFault(d.faultCount, d.faultCode);
+    showConnection(d.obdConnected, d.obdConnecting);
+    showFault(d.faultCount, d.faultCode, d.isDemo);
     showRpm(d.rpm);
 
     // Bottom: engine load

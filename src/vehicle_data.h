@@ -5,7 +5,9 @@
 // One snapshot of the values shown on the dashboard.
 // Each field maps to a standard OBD2 Mode 01 PID.
 struct VehicleData {
+    bool isDemo = false;        // Values are simulated, not from the car
     bool obdConnected = false;  // Car is answering OBD requests
+    bool obdConnecting = false; // Not connected yet, but still trying (adapter or car not answering)
     int32_t rpm = 0;            // PID 0x0C, engine speed (rpm)
     float engineLoad = 0;       // PID 0x04, calculated engine load (%)
     float timingAdvance = 0;    // PID 0x0E, ignition timing advance (degrees before TDC)

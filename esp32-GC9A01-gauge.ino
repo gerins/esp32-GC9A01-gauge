@@ -64,6 +64,26 @@ void setup() {
     if (!config::kDemoMode) obd::begin();  // Starts the background OBD task
 }
 
+// Real OBD data when the adapter is answering. If it hasn't answered for kDemoFallbackMs,
+// demo values instead (the OBD task keeps retrying in the background meanwhile).
+static VehicleData currentReading(uint32_t now) {
+    if (config::kDemoMode) return makeDemoData(now);
+
+    static uint32_t lastConnectedMs = 0;  // 0 = boot, so the timeout also covers the first connect
+    const VehicleData real = obd::latest();
+    if (real.obdConnected) {
+        lastConnectedMs = now;
+        return real;
+    }
+
+    const bool fallBack = config::kDemoFallbackMs > 0 && now - lastConnectedMs >= config::kDemoFallbackMs;
+    if (!fallBack) return real;
+
+    VehicleData demo = makeDemoData(now);
+    demo.obdConnecting = real.obdConnecting;  // Icon keeps pulsing: still retrying in the background
+    return demo;
+}
+
 void loop() {
     // ~30 frames per second. OBD readings arrive slower (RPM ~5/s on K-line), so values are
     // smoothed every frame to glide toward each new reading instead of jumping.
@@ -76,8 +96,7 @@ void loop() {
         const float elapsed = static_cast<float>(now - lastFrameMs);
         lastFrameMs = now;
 
-        const VehicleData reading = config::kDemoMode ? makeDemoData(now) : obd::latest();
-        dashboard::show(smoother.update(reading, elapsed));
+        dashboard::show(smoother.update(currentReading(now), elapsed));
     }
 
     lv_timer_handler();

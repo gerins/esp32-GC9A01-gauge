@@ -225,6 +225,7 @@ VehicleData latest() {
     taskENTER_CRITICAL(&dataLock);
     VehicleData copy = shared;
     taskEXIT_CRITICAL(&dataLock);
+    copy.obdConnecting = !copy.obdConnected;  // The task never gives up, so "not connected" = "retrying"
     return copy;
 }
 

@@ -21,15 +21,20 @@ constexpr uint32_t kLoopDelayMs = 5;
 /************************************************************************************
  *            Data source
  ************************************************************************************/
-// true = animated fake values, no car needed. false = read the car through the ELM327 adapter.
+// true = always animated fake values, no car needed. false = read the car through the ELM327 adapter.
 constexpr bool kDemoMode = false;
+
+// If the adapter hasn't answered for this long, show demo values (captioned "DEMO") while the
+// OBD task keeps retrying in the background. Real data takes over as soon as it connects.
+// 0 = never fall back.
+constexpr uint32_t kDemoFallbackMs = 30000;
 
 /************************************************************************************
  *            OBD2 adapter (ELM327)
  ************************************************************************************/
 // 0 = WiFi ELM327 (the ESP32 joins the adapter's own WiFi network)
 // 1 = Bluetooth Classic ELM327 (v1.5 recommended; BLE-only adapters are not supported)
-#define OBD_USE_BLUETOOTH 0
+#define OBD_USE_BLUETOOTH 1
 
 // WiFi adapters: most cheap ones use these defaults. Check the network name on your phone.
 constexpr const char *kObdWifiSsid = "WiFi_OBDII";

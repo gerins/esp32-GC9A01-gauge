@@ -12,7 +12,7 @@
 //   Right edge arc ...... intake air temperature
 //   Side columns ........ coolant (left) and intake air (right) values with a °C chip
 //   Centre .............. big RPM (red past the redline); below it "RPM" (or the trouble code
-//                         when the check engine light is on) + WiFi icon (green = OBD adapter connected)
+//                         when the check engine light is on) + Bluetooth/WiFi icon (green = OBD adapter connected)
 //   Concentric rings .... MAP (outer), throttle, battery voltage (inner), with values beside
 namespace dashboard {
 
