@@ -41,9 +41,14 @@ class VehicleDataSmoother {
         shown.coolantTemp = coolant_.update(target.coolantTemp, elapsedMs, slow);
         shown.intakeAirTemp = intakeAir_.update(target.intakeAirTemp, elapsedMs, slow);
         shown.batteryVoltage = voltage_.update(target.batteryVoltage, elapsedMs, slow);
+        shown.speedKmh = speed_.update(target.speedKmh, elapsedMs, slow);
+        shown.fuelRateLph = fuel_.update(target.fuelRateLph, elapsedMs, kFuelSmoothingMs);
         return shown;
     }
 
    private:
-    Smoother rpm_, throttle_, map_, load_, timing_, coolant_, intakeAir_, voltage_;
+    // Fuel use jumps around with every throttle movement (and drops to 0 when coasting),
+    // so it's smoothed more heavily than the other values to stay readable.
+    static constexpr float kFuelSmoothingMs = 1500;
+    Smoother rpm_, throttle_, map_, load_, timing_, coolant_, intakeAir_, voltage_, speed_, fuel_;
 };

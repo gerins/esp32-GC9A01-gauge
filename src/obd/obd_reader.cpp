@@ -81,7 +81,7 @@ Elm327 elm;
 char reply[128];
 
 constexpr uint8_t kRpm = 0x0C;
-constexpr uint8_t kMediumPids[] = {0x11, 0x0B};              // Throttle, MAP
+constexpr uint8_t kMediumPids[] = {0x11, 0x0B, 0x0D};        // Throttle, MAP, speed
 constexpr uint8_t kLowPids[] = {0x05, 0x0F, 0x0E, 0x04};     // Coolant, intake air, timing, load
 constexpr int kNoDataLimit = 3;   // Stop asking for a PID the car keeps refusing
 constexpr int kFailureLimit = 3;  // Reconnect after this many timeouts in a row
@@ -97,6 +97,7 @@ void store(uint8_t pid, const uint8_t *b) {
             case 0x0C: d.rpm = (b[0] * 256 + b[1]) / 4; break;
             case 0x11: d.throttle = b[0] * 100.0f / 255; break;
             case 0x0B: d.manifoldPressure = b[0]; break;
+            case 0x0D: d.speedKmh = b[0]; break;
             case 0x05: d.coolantTemp = b[0] - 40.0f; break;
             case 0x0F: d.intakeAirTemp = b[0] - 40.0f; break;
             case 0x0E: d.timingAdvance = b[0] / 2.0f - 64; break;

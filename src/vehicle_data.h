@@ -16,6 +16,8 @@ struct VehicleData {
     float batteryVoltage = 0;   // PID 0x42, control module voltage (V)
     float manifoldPressure = 0; // PID 0x0B, intake manifold absolute pressure (kPa)
     float throttle = 0;         // PID 0x11, throttle position (%)
+    float speedKmh = 0;         // PID 0x0D, vehicle speed (km/h)
+    float fuelRateLph = 0;      // Estimated fuel use (L/h), calculated from MAP, intake air and RPM
     uint8_t faultCount = 0;     // PID 0x01, number of stored trouble codes (check engine light)
     char faultCode[6] = "";     // Mode 03, first stored trouble code, e.g. "P0301"
 };

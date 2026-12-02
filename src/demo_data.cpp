@@ -169,6 +169,7 @@ VehicleData makeDemoData(uint32_t nowMs) {
     d.obdConnected = false;  // Simulated values, no adapter involved
     d.rpm = static_cast<int32_t>(s.rpm + 15 * noise());
     d.throttle = s.throttle;
+    d.speedKmh = s.speed;
 
     // Manifold pressure: vacuum (low kPa) at idle and engine braking, near atmospheric at full throttle.
     float map = 30 + s.throttle * 0.72f;

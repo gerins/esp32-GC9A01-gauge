@@ -54,7 +54,8 @@ constexpr int32_t kColumnCaptionY = 96, kColumnValueY = 116, kColumnChipY = 136;
 constexpr int32_t kRingsX = 82, kRingsY = 158;
 constexpr int32_t kRingWidth = 7;
 constexpr int32_t kRingDiameters[] = {61, 45, 29};  // MAP (outer), throttle, voltage (inner)
-constexpr int32_t kStatX = 124, kStatFirstY = 141, kStatSpacing = 17;
+// Four value rows (MAP, throttle, fuel, voltage) beside the rings, sitting slightly above centre.
+constexpr int32_t kStatX = 124, kStatFirstY = 130, kStatSpacing = 17;
 
 
 /************************************************************************************
@@ -62,12 +63,16 @@ constexpr int32_t kStatX = 124, kStatFirstY = 141, kStatSpacing = 17;
  ************************************************************************************/
 constexpr int32_t kRpmFontSize = 53;
 constexpr int32_t kValueFontSize = 16;
-constexpr int32_t kStatFontSize = 15;  // Values beside the rings
+constexpr int32_t kStatFontSize = 15;  // Numbers beside the rings
+constexpr int32_t kUnitFontSize = 11;  // Units beside those numbers (kPa, V, km/L, L/h)
+constexpr int32_t kArcLabelFontSize = 14;  // "ADV" (top) and "LOAD" (bottom) labels, ~10% under kValueFontSize
 
 const lv_font_t *smallFont = &lv_font_montserrat_14;  // Built-in; also has the LV_SYMBOL_* icons
 const lv_font_t *rpmFont = smallFont;
 const lv_font_t *valueFont = smallFont;
 const lv_font_t *statFont = smallFont;
+const lv_font_t *unitFont = smallFont;
+const lv_font_t *arcLabelFont = smallFont;
 
 // Each font keeps rendered letters in a cache. The screen only ever uses digits, a few letters
 // and symbols, so a small cache is enough and leaves RAM for Bluetooth.
@@ -97,6 +102,8 @@ lv_obj_t *linkIcon;  // Bluetooth or WiFi symbol, matching the OBD adapter type
 lv_obj_t *rpmLabel, *rpmCaption;  // Caption shows "RPM", or the trouble code when the check engine light is on
 lv_obj_t *coolantValue, *intakeAirValue;
 lv_obj_t *voltStat, *mapStat, *throttleStat;
+lv_obj_t *fuelStat;  // No ring; grey bullet
+lv_obj_t *fuelUnit;  // "km/L" or "L/h", switches with speed
 
 /************************************************************************************
  *            Helpers
@@ -211,13 +218,28 @@ lv_obj_t *makeSideColumn(lv_obj_t *parent, int32_t x, const char *caption, uint3
     return value;
 }
 
-// One row beside the rings: a coloured bullet and a value. Returns the value label.
-lv_obj_t *makeStatRow(lv_obj_t *parent, int32_t y, uint32_t color) {
+// One row beside the rings: a coloured bullet, a number, and optionally a smaller unit after it
+// (e.g. "82" + "kPa"). Returns the number label; the unit label goes to `unitOut` if given.
+lv_obj_t *makeStatRow(lv_obj_t *parent, int32_t y, uint32_t color, const char *unit = nullptr, lv_obj_t **unitOut = nullptr) {
     lv_obj_t *bullet = makeLabel(parent, smallFont, color, LV_SYMBOL_BULLET);
     lv_obj_align(bullet, LV_ALIGN_TOP_LEFT, kStatX, y - 8);
 
-    lv_obj_t *value = makeLabel(parent, statFont, kTextPrimary, "--");
-    lv_obj_align(value, LV_ALIGN_TOP_LEFT, kStatX + 12, y - 9);
+    // Number and unit sit side by side, bottoms aligned so the unit lines up with the number's baseline.
+    lv_obj_t *row = lv_obj_create(parent);
+    lv_obj_remove_style_all(row);
+    lv_obj_set_size(row, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_END);
+    lv_obj_set_style_pad_column(row, 1, LV_PART_MAIN);
+    lv_obj_set_clickable(row, false);
+    lv_obj_align(row, LV_ALIGN_TOP_LEFT, kStatX + 12, y - 9);
+
+    lv_obj_t *value = makeLabel(row, statFont, kTextPrimary, "--");
+    if (unit != nullptr) {
+        lv_obj_t *unitLabel = makeLabel(row, unitFont, kTextPrimary, unit);
+        lv_obj_set_style_translate_y(unitLabel, -1, LV_PART_MAIN);  // Smaller font has a smaller descender
+        if (unitOut != nullptr) *unitOut = unitLabel;
+    }
     return value;
 }
 
@@ -295,6 +317,8 @@ void create(lv_obj_t *screen) {
     rpmFont = createBoldFont(kRpmFontSize);
     valueFont = createBoldFont(kValueFontSize);
     statFont = createBoldFont(kStatFontSize);
+    unitFont = createBoldFont(kUnitFontSize);
+    arcLabelFont = createBoldFont(kArcLabelFontSize);
 
     lv_obj_set_style_bg_color(screen, lv_color_hex(kBackground), LV_PART_MAIN);
     lv_obj_set_style_bg_opa(screen, LV_OPA_COVER, LV_PART_MAIN);
@@ -306,9 +330,9 @@ void create(lv_obj_t *screen) {
     intakeAirEdge = makeEdgeArc(screen, kRightStart, kRightEnd, kIntakeAirColor, LV_ARC_MODE_REVERSE);
     loadEdge = makeEdgeArc(screen, kBottomStart, kBottomEnd, kLoadColor, LV_ARC_MODE_REVERSE);
 
-    timingLabel = makeLabel(screen, valueFont, kTextSecondary, "ADV --");
+    timingLabel = makeLabel(screen, arcLabelFont, kTextSecondary, "ADV --");
     placeAt(timingLabel, kCenter, kTopLabelY);
-    loadLabel = makeLabel(screen, valueFont, kTextSecondary, "LOAD --%");
+    loadLabel = makeLabel(screen, arcLabelFont, kTextSecondary, "LOAD --%");
     placeAt(loadLabel, kCenter, kBottomLabelY);
 
     // Big RPM
@@ -340,9 +364,10 @@ void create(lv_obj_t *screen) {
         lv_arc_set_rotation(rings[i], 270);
         lv_arc_set_bg_angles(rings[i], 0, 360);
     }
-    mapStat = makeStatRow(screen, kStatFirstY, kMapColor);
+    mapStat = makeStatRow(screen, kStatFirstY, kMapColor, "kPa");
     throttleStat = makeStatRow(screen, kStatFirstY + kStatSpacing, kThrottleColor);
-    voltStat = makeStatRow(screen, kStatFirstY + 2 * kStatSpacing, kVoltColor);
+    fuelStat = makeStatRow(screen, kStatFirstY + 2 * kStatSpacing, kTextSecondary, "L/h", &fuelUnit);
+    voltStat = makeStatRow(screen, kStatFirstY + 3 * kStatSpacing, kVoltColor, "V");
 
     show(VehicleData{});
 }
@@ -376,7 +401,7 @@ void show(const VehicleData &d) {
 
     // Rings, outer to inner: MAP, throttle, voltage
     setArcFraction(rings[0], toFraction(d.manifoldPressure, config::kMapMin, config::kMapMax));
-    snprintf(text, sizeof(text), "%.0fkPa", d.manifoldPressure);
+    snprintf(text, sizeof(text), "%.0f", d.manifoldPressure);
     setTextIfChanged(mapStat, text);
 
     setArcFraction(rings[1], toFraction(d.throttle, config::kThrottleMin, config::kThrottleMax));
@@ -384,8 +409,20 @@ void show(const VehicleData &d) {
     setTextIfChanged(throttleStat, text);
 
     setArcFraction(rings[2], toFraction(d.batteryVoltage, config::kVoltMin, config::kVoltMax));
-    snprintf(text, sizeof(text), "%.1fV", d.batteryVoltage);
+    snprintf(text, sizeof(text), "%.1f", d.batteryVoltage);
     setTextIfChanged(voltStat, text);
+
+    // Fuel: km/L while moving, L/h when (nearly) stopped. Coasting with fuel cut-off gives a
+    // near-zero rate, so km/L is capped at 99.9.
+    if (d.speedKmh >= config::kShowKmPerLAboveKmh) {
+        const float kmPerL = d.fuelRateLph > 0.01f ? d.speedKmh / d.fuelRateLph : 99.9f;
+        snprintf(text, sizeof(text), "%.1f", fminf(kmPerL, 99.9f));
+        setTextIfChanged(fuelUnit, "km/L");
+    } else {
+        snprintf(text, sizeof(text), "%.1f", d.fuelRateLph);
+        setTextIfChanged(fuelUnit, "L/h");
+    }
+    setTextIfChanged(fuelStat, text);
 }
 
 }  // namespace dashboard

@@ -51,6 +51,18 @@ constexpr const char *kObdBluetoothPin = "1234";
 constexpr bool kObdExpectSingleReply = true;
 
 /************************************************************************************
+ *            Fuel consumption estimate
+ *  Calculated from MAP, intake air temperature and RPM ("speed-density"), since the car
+ *  has no fuel-rate PID. Calibrate kVolumetricEfficiency against a real fill-up:
+ *  if the gauge says more fuel than you actually used, lower it; if less, raise it.
+ ************************************************************************************/
+constexpr float kEngineDisplacementL = 1.495f;   // Hyundai Accent 1.5 SOHC
+constexpr float kVolumetricEfficiency = 0.80f;   // How fully the cylinders fill (0.75-0.90 typical)
+constexpr float kAirFuelRatio = 14.7f;           // Petrol, stoichiometric
+constexpr float kFuelDensityGramsPerL = 740;     // Petrol
+constexpr float kShowKmPerLAboveKmh = 5;         // Below this speed, show L/h instead of km/L
+
+/************************************************************************************
  *            Display smoothing
  *  Values glide toward each new reading instead of jumping. Larger = smoother but laggier.
  ************************************************************************************/

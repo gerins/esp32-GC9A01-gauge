@@ -17,6 +17,7 @@
 #include "config.h"
 #include "src/dashboard.h"
 #include "src/demo_data.h"
+#include "src/fuel.h"
 #include "src/obd/obd_reader.h"
 #include "src/smoothing.h"
 
@@ -96,7 +97,9 @@ void loop() {
         const float elapsed = static_cast<float>(now - lastFrameMs);
         lastFrameMs = now;
 
-        dashboard::show(smoother.update(currentReading(now), elapsed));
+        VehicleData reading = currentReading(now);
+        reading.fuelRateLph = estimateFuelRateLph(reading);
+        dashboard::show(smoother.update(reading, elapsed));
     }
 
     // Memory report on the Serial Monitor (115200 baud) every 5 s. If "largest block" or
