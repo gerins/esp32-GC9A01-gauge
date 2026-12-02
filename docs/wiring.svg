@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 470" width="900" height="470" font-family="'Segoe UI', Arial, sans-serif">
+  <rect x="0" y="0" width="900" height="470" rx="16" fill="#F8FAFC"/>
+  <text x="450" y="30" text-anchor="middle" font-size="18" font-weight="700" fill="#111827">ESP32 DevKit V1 → GC9A01 round display (SPI)</text>
+
+  <!-- ESP32 board -->
+  <rect x="40" y="48" width="230" height="370" rx="10" fill="#1F2937"/>
+  <rect x="70" y="150" width="120" height="150" rx="6" fill="#4B5563"/>
+  <text x="130" y="220" text-anchor="middle" font-size="15" font-weight="700" fill="#F9FAFB">ESP32</text>
+  <text x="130" y="240" text-anchor="middle" font-size="12" fill="#D1D5DB">WROOM-32</text>
+  <rect x="100" y="400" width="60" height="22" rx="4" fill="#9CA3AF"/>
+  <text x="130" y="437" text-anchor="middle" font-size="11" fill="#6B7280">USB</text>
+  <text x="155" y="68" text-anchor="middle" font-size="11" fill="#9CA3AF">pin header (one side)</text>
+
+  <!-- ESP32 header pins: used ones highlighted -->
+  <g font-size="12" text-anchor="end">
+    <circle cx="260" cy="90" r="5" fill="#F59E0B"/><text x="250" y="94" fill="#F9FAFB" font-weight="700">3V3</text>
+    <circle cx="260" cy="111" r="5" fill="#F59E0B"/><text x="250" y="115" fill="#F9FAFB" font-weight="700">GND</text>
+    <circle cx="260" cy="132" r="4" fill="#6B7280"/><text x="250" y="136" fill="#6B7280">D15</text>
+    <circle cx="260" cy="153" r="5" fill="#F59E0B"/><text x="250" y="157" fill="#F9FAFB" font-weight="700">D2</text>
+    <circle cx="260" cy="174" r="4" fill="#6B7280"/><text x="250" y="178" fill="#6B7280">D4</text>
+    <circle cx="260" cy="195" r="4" fill="#6B7280"/><text x="250" y="199" fill="#6B7280">RX2</text>
+    <circle cx="260" cy="216" r="4" fill="#6B7280"/><text x="250" y="220" fill="#6B7280">TX2</text>
+    <circle cx="260" cy="237" r="5" fill="#F59E0B"/><text x="250" y="241" fill="#F9FAFB" font-weight="700">D5</text>
+    <circle cx="260" cy="258" r="5" fill="#F59E0B"/><text x="250" y="262" fill="#F9FAFB" font-weight="700">D18</text>
+    <circle cx="260" cy="279" r="4" fill="#6B7280"/><text x="250" y="283" fill="#6B7280">D19</text>
+    <circle cx="260" cy="300" r="4" fill="#6B7280"/><text x="250" y="304" fill="#6B7280">D21</text>
+    <circle cx="260" cy="321" r="4" fill="#6B7280"/><text x="250" y="325" fill="#6B7280">RX0</text>
+    <circle cx="260" cy="342" r="4" fill="#6B7280"/><text x="250" y="346" fill="#6B7280">TX0</text>
+    <circle cx="260" cy="363" r="4" fill="#6B7280"/><text x="250" y="367" fill="#6B7280">D22</text>
+    <circle cx="260" cy="384" r="5" fill="#F59E0B"/><text x="250" y="388" fill="#F9FAFB" font-weight="700">D23</text>
+  </g>
+
+  <!-- Display module -->
+  <rect x="640" y="95" width="220" height="250" rx="12" fill="#1E3A8A"/>
+  <circle cx="790" cy="220" r="62" fill="#0B0C10" stroke="#111827" stroke-width="6"/>
+  <text x="790" y="215" text-anchor="middle" font-size="13" font-weight="700" fill="#F2F2F2">GC9A01</text>
+  <text x="790" y="233" text-anchor="middle" font-size="11" fill="#9CA3AF">240×240</text>
+  <g font-size="12" font-weight="700" fill="#F9FAFB">
+    <circle cx="640" cy="130" r="5" fill="#F59E0B"/><text x="652" y="134">VCC</text>
+    <circle cx="640" cy="160" r="5" fill="#F59E0B"/><text x="652" y="164">GND</text>
+    <circle cx="640" cy="190" r="5" fill="#F59E0B"/><text x="652" y="194">SCL</text>
+    <circle cx="640" cy="220" r="5" fill="#F59E0B"/><text x="652" y="224">SDA</text>
+    <circle cx="640" cy="250" r="5" fill="#F59E0B"/><text x="652" y="254">DC</text>
+    <circle cx="640" cy="280" r="5" fill="#F59E0B"/><text x="652" y="284">CS</text>
+    <circle cx="640" cy="310" r="5" fill="#F59E0B"/><text x="652" y="314">RST</text>
+  </g>
+
+  <!-- Wires -->
+  <g fill="none" stroke-width="3.5" stroke-linejoin="round">
+    <polyline points="265,90 300,90 300,130 635,130" stroke="#DC2626"/>
+    <polyline points="265,111 330,111 330,160 635,160" stroke="#111827"/>
+    <polyline points="265,258 360,258 360,190 635,190" stroke="#EAB308"/>
+    <polyline points="265,384 390,384 390,220 635,220" stroke="#16A34A"/>
+    <polyline points="265,153 420,153 420,250 635,250" stroke="#7C3AED"/>
+    <polyline points="265,237 450,237 450,280 635,280" stroke="#EA580C"/>
+    <polyline points="635,310 480,310 480,130" stroke="#DC2626" stroke-dasharray="7 5"/>
+  </g>
+  <circle cx="480" cy="130" r="5" fill="#DC2626"/>
+
+  <!-- Wire labels -->
+  <g font-size="11" fill="#374151">
+    <text x="540" y="124">3.3 V power</text>
+    <text x="540" y="154">ground</text>
+    <text x="540" y="184">SPI clock</text>
+    <text x="540" y="214">SPI data</text>
+    <text x="540" y="244">data / command</text>
+    <text x="540" y="274">chip select</text>
+    <text x="490" y="304">RST tied to 3.3 V</text>
+  </g>
+
+  <text x="450" y="455" text-anchor="middle" font-size="12" fill="#6B7280">Schematic, not to scale. Use 3.3 V, not 5 V. Keep wires short (under ~10 cm); SPI runs at 20 MHz.</text>
+</svg>

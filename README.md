@@ -1,0 +1,204 @@
+# ESP32 GC9A01 Engine Gauge
+
+A round, watch-style engine gauge for older OBD2 cars. An ESP32 reads engine data from a
+Bluetooth ELM327 adapter and shows it on a 1.28" 240×240 GC9A01 display, drawn with LVGL 9.
+
+Built and tested for a **Hyundai Accent LC 1.5 SOHC petrol** (K-line OBD2), but any OBD2 car
+that works with an ELM327 app should work.
+
+![Dashboard layout](docs/dashboard.svg)
+
+## Features
+
+- **Big RPM** in the centre, turning red past the redline
+- **Four edge arcs**: timing advance (top), engine load (bottom), coolant temperature (left,
+  blue → orange) and intake air temperature (right)
+- **Three rings**: MAP (outer), throttle (middle) and battery voltage (inner), with their values beside them
+- **Check-engine light**: the "RPM" caption is replaced by the trouble code, e.g. `⚠ P0301 +1`
+- **Connection status**: Bluetooth icon is solid green when connected and pulses blue while connecting
+- **Smooth on a slow bus**: RPM is polled most often, and every value glides between readings like a needle
+- **Demo mode**: if the adapter isn't connected after 30 s, a realistic simulated drive plays
+  while it keeps retrying in the background (the Bluetooth icon keeps pulsing blue)
+
+## Hardware
+
+| Part | Notes |
+|---|---|
+| ESP32 DevKit V1 (ESP32-WROOM-32) | Any classic ESP32 works. ESP32-S3/C3 have no Bluetooth Classic. |
+| GC9A01 1.28" round display, 240×240, SPI | 7-pin module: VCC GND SCL SDA DC CS RST |
+| ELM327 **Bluetooth Classic v1.5** adapter | BLE-only adapters are not supported. Cheap "v2.1" clones are often unreliable. |
+| Jumper wires, breadboard | Keep display wires short (under ~10 cm) |
+
+## Wiring
+
+![Wiring diagram](docs/wiring.svg)
+
+| Display pin | ESP32 pin | Purpose |
+|---|---|---|
+| VCC | **3V3** | Power (3.3 V, not 5 V) |
+| GND | **GND** | Ground |
+| SCL | **GPIO 18** (D18) | SPI clock |
+| SDA | **GPIO 23** (D23) | SPI data (MOSI) |
+| DC | **GPIO 2** (D2) | Data / command select |
+| CS | **GPIO 5** (D5) | Chip select |
+| RST | **3V3** | Held high; the display is reset by software |
+
+All the ESP32 pins used are on the same side of the DevKit V1 header.
+
+> **GPIO 2** is also the board's blue LED, so the LED flickers while the screen draws. If uploads
+> fail with "Failed to connect", move DC to GPIO 16 and change `TFT_DC` in the TFT_eSPI setup file.
+
+## Software setup
+
+### 1. Arduino IDE and libraries
+
+- **Arduino IDE 2.x** with the **esp32 by Espressif** board package (tested with 3.3.3)
+- **lvgl** 9.6.0 (Library Manager)
+- **TFT_eSPI** 2.5.43 (Library Manager)
+
+### 2. Configure TFT_eSPI (display driver)
+
+In `Documents/Arduino/libraries/TFT_eSPI/User_Setup_Select.h`, enable only:
+
+```cpp
+#include <User_Setups/Setup200_GC9A01.h>
+```
+
+In `User_Setups/Setup200_GC9A01.h`, check the pins match the wiring above and lower the SPI speed:
+
+```cpp
+#define TFT_MOSI 23
+#define TFT_SCLK 18
+#define TFT_CS    5
+#define TFT_DC    2
+#define SPI_FREQUENCY  20000000   // 27 MHz caused "glitter" noise on jumper wires
+```
+
+> These files live inside the library folder, so **updating TFT_eSPI overwrites them**. Re-check
+> after every library update.
+
+### 3. Configure LVGL (`lv_conf.h`)
+
+Copy `libraries/lvgl/lv_conf_template.h` to `libraries/lv_conf.h` (next to the `lvgl` folder) and set:
+
+```cpp
+#if 1                                       // first line: enable the file
+#define LV_USE_STDLIB_MALLOC LV_STDLIB_CLIB  // use the ESP32 heap instead of a fixed 64 KB pool
+#define LV_USE_TFT_ESPI      1               // LVGL's TFT_eSPI display driver
+#define LV_USE_TINY_TTF      1               // renders the bold Montserrat font at any size
+#define LV_USE_LOG           1               // optional: LVGL warnings on the Serial Monitor
+```
+
+### 4. Board settings
+
+| Setting (Tools menu) | Value |
+|---|---|
+| Board | **ESP32 Dev Module** |
+| Partition Scheme | **Huge APP (3MB No OTA/1MB SPIFFS)** |
+| Port | The ESP32's COM port |
+
+The default 1.3 MB app partition is too small for LVGL + Bluetooth + the embedded font (the
+sketch is about 1.4 MB). The "DOIT ESP32 DEVKIT V1" board profile has no partition option, so
+use "ESP32 Dev Module" (same chip).
+
+> The first build compiles all of LVGL and takes several minutes. Later builds only recompile
+> what changed. Changing `lv_conf.h` or any board setting triggers a full rebuild.
+
+## Configuration (`config.h`)
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `kDemoMode` | `false` | `true` = always show the simulated drive (no car needed) |
+| `kDemoFallbackMs` | `30000` | Switch to demo after this long without a connection (`0` = never) |
+| `OBD_USE_BLUETOOTH` | `1` | `1` = Bluetooth ELM327, `0` = WiFi ELM327 |
+| `kObdBluetoothName` / `kObdBluetoothPin` | `"OBDII"` / `"1234"` | Name shown when pairing on a phone, and its PIN (sometimes `0000`) |
+| `kObdWifiSsid`, `kObdHost`, `kObdPort` | `WiFi_OBDII`, `192.168.0.10`, `35000` | For WiFi adapters |
+| `kObdExpectSingleReply` | `true` | Faster replies; set `false` if all values stay at 0 |
+| `kRpmRedline` | `6500` | RPM turns red at or above this |
+| `kRpmSmoothingMs`, `kOtherSmoothingMs` | `120`, `400` | How quickly values glide to new readings |
+| Gauge ranges (`kCoolantMin/Max`, `kMapMax`, …) | see file | Value at an empty and a full arc |
+
+## How it works
+
+### Connecting to the car
+
+There is no setup screen. The ESP32 connects on its own using the settings in `config.h`:
+
+1. On power-up it searches for the Bluetooth adapter by name, pairs with the PIN and connects.
+2. It sets up the ELM327 for speed (`ATE0 ATL0 ATS0 ATH0 ATAT2`) and auto-detects the protocol (`ATSP0`).
+3. The first request (`0100`) triggers the K-line "bus init", which can take a few seconds.
+4. If anything fails it retries every few seconds, forever, so the order in which you plug in the
+   adapter, turn on the ignition and power the ESP32 doesn't matter.
+
+The adapter accepts only one connection: **close the OBD app on your phone** (or turn off the
+phone's Bluetooth) first.
+
+### Getting smooth RPM from a slow K-line bus
+
+Older cars use K-line (ISO 9141 / KWP2000), which manages only about 8–12 requests per second
+in total. Three tricks keep the gauge responsive:
+
+1. **Priority polling** (in a background FreeRTOS task, so the screen never freezes):
+
+   | Value | How often |
+   |---|---|
+   | RPM | every other request (~5 per second) |
+   | Throttle, MAP | ~1–2 per second each |
+   | Coolant, intake air, timing, load | every 1–2 seconds |
+   | Battery voltage (`ATRV`) | once per second, measured by the adapter, so no K-line time |
+   | Trouble codes | every 10 seconds |
+
+2. **Faster requests**: a trailing `1` (e.g. `010C1`) tells the ELM327 to reply as soon as the
+   answer arrives instead of waiting out a timeout. Adaptive timing (`ATAT2`) shortens it further.
+3. **Smoothing**: the screen redraws ~30 times a second and each value glides toward its latest
+   reading. RPM is rounded to the nearest 50 so the last digits don't flicker.
+
+PIDs the car doesn't support are detected (`NO DATA`) and skipped after three tries.
+
+### OBD2 values used
+
+| Gauge | PID | Formula |
+|---|---|---|
+| RPM | `010C` | (A×256 + B) / 4 |
+| Engine load | `0104` | A × 100 / 255 % |
+| Timing advance | `010E` | A / 2 − 64 ° |
+| Coolant temperature | `0105` | A − 40 °C |
+| Intake air temperature | `010F` | A − 40 °C |
+| MAP | `010B` | A kPa |
+| Throttle | `0111` | A × 100 / 255 % |
+| Battery voltage | `ATRV` | read by the ELM327 at OBD pin 16 |
+| Trouble codes | `0101`, `03` | count + first stored code |
+
+## Project structure
+
+```
+esp32-GC9A01-gauge.ino   Setup, display driver, main loop (picks real or demo data, smooths it)
+config.h                 All user settings
+src/
+  dashboard.h/.cpp       The whole UI: arcs, rings, labels, colours, layout
+  vehicle_data.h         One snapshot of all values shown
+  smoothing.h            Makes values glide between readings
+  demo_data.h/.cpp       Simulated drive (5-speed manual, 1.5 L petrol)
+  obd/elm327.h/.cpp      ELM327 commands and reply parsing
+  obd/obd_reader.h/.cpp  Background task: connection, priority polling
+  fonts/                 Montserrat Bold TTF, embedded for LVGL Tiny TTF
+docs/                    Images used in this README
+```
+
+## Troubleshooting
+
+| Symptom | Fix |
+|---|---|
+| Screen freezes | Check the Serial Monitor: the `RAM:` lines show free memory, and an LVGL error now reboots with a reason instead of freezing |
+| Screen shows sparkles / "glitter" | Lower `SPI_FREQUENCY` in `Setup200_GC9A01.h` (20 MHz, or 10 MHz), shorten wires, tie RST to 3V3 |
+| `Sketch too big` / `text section exceeds available space` | Board **ESP32 Dev Module** + Partition Scheme **Huge APP** |
+| Bluetooth icon keeps pulsing blue | Ignition on? Phone disconnected from the adapter? Name and PIN in `config.h` correct? Open the Serial Monitor (115200 baud) and read the `OBD:` lines |
+| Connected (green) but values stay at 0 | Set `kObdExpectSingleReply = false` |
+| Values move but the Bluetooth icon pulses blue | Demo mode: no connection for 30 s. Real data takes over as soon as the adapter answers |
+| Colours look blue in photos | Usually the phone camera on a dark screen; check in person |
+
+## Credits
+
+- [LVGL](https://lvgl.io) graphics library
+- [TFT_eSPI](https://github.com/Bodmer/TFT_eSPI) display driver
+- Montserrat font by Julieta Ulanovsky, SIL Open Font License 1.1

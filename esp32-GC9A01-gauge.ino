@@ -99,6 +99,14 @@ void loop() {
         dashboard::show(smoother.update(currentReading(now), elapsed));
     }
 
+    // Memory report on the Serial Monitor (115200 baud) every 5 s. If "largest block" or
+    // "lowest ever" gets near zero, the gauge is running out of RAM.
+    static uint32_t lastMemoryLogMs = 0;
+    if (now - lastMemoryLogMs >= 5000) {
+        lastMemoryLogMs = now;
+        Serial.printf("RAM: free %u, largest block %u, lowest ever %u bytes\n", ESP.getFreeHeap(), ESP.getMaxAllocHeap(), ESP.getMinFreeHeap());
+    }
+
     lv_timer_handler();
     delay(config::kLoopDelayMs);
 }

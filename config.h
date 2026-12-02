@@ -24,7 +24,7 @@ constexpr uint32_t kLoopDelayMs = 5;
 // true = always animated fake values, no car needed. false = read the car through the ELM327 adapter.
 constexpr bool kDemoMode = false;
 
-// If the adapter hasn't answered for this long, show demo values (captioned "DEMO") while the
+// If the adapter hasn't answered for this long, show demo values (Bluetooth icon keeps pulsing) while the
 // OBD task keeps retrying in the background. Real data takes over as soon as it connects.
 // 0 = never fall back.
 constexpr uint32_t kDemoFallbackMs = 30000;
@@ -66,7 +66,10 @@ constexpr int32_t kRpmRedline = 6500;  // Big RPM number turns red at or above t
 
 constexpr float kLoadMin = 0, kLoadMax = 100;              // %
 constexpr float kTimingMin = -10, kTimingMax = 40;         // degrees
-constexpr float kCoolantMin = 40, kCoolantMax = 120;       // C
+constexpr float kCoolantMin = 20, kCoolantMax = 120;
+// Tick marks on the coolant arc: between them is the engine's optimum range.
+constexpr float kCoolantOptimumLow = 78;   // Thermostat starts opening
+constexpr float kCoolantOptimumHigh = 95;  // Upper end of normal (radiator fan territory)       // C
 constexpr float kIntakeAirMin = 0, kIntakeAirMax = 80;     // C
 constexpr float kVoltMin = 10, kVoltMax = 15;              // V
 constexpr float kMapMin = 0, kMapMax = 105;                // kPa; use ~250 for a turbo engine

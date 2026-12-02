@@ -56,7 +56,7 @@ struct State {
     float shiftRpm = 4500;
     float throttle = 0;
     float rpm = kIdleRpm;
-    float coolant = 32;  // Starts cold (warm country ambient)
+    float coolant = 70;  // Starts part-warm, reaches ~90 C within about a minute
     float intakeAir = 36;
     float time = 0;
     uint32_t noiseSeed = 12345;
@@ -143,7 +143,7 @@ void simulate(float dt) {
     // Coolant warms up toward the thermostat (~90 C) faster at higher rpm, then the fan
     // keeps it cycling a few degrees around that.
     const float coolantTarget = 90 + 2.5f * sinf(s.time / 45);
-    s.coolant = approach(s.coolant, coolantTarget, s.coolant < 80 ? 120 * kIdleRpm / s.rpm : 20, dt);
+    s.coolant = approach(s.coolant, coolantTarget, s.coolant < 85 ? 30 * kIdleRpm / s.rpm : 20, dt);
 
     // Intake air heats up when stopped (engine-bay heat) and cools with airflow when moving.
     const float intakeTarget = s.speed < 5 ? 46 : 34 + s.throttle * 0.05f;

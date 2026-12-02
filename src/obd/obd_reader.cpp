@@ -38,7 +38,9 @@ BluetoothSerial link;
 bool connectTransport() {
     static bool started = false;
     if (!started) {
-        link.begin("ESP32-Gauge", true);  // true = we connect to the adapter (master)
+        // Master mode (we connect to the adapter). disableBLE = true frees the RAM reserved for
+        // Bluetooth Low Energy, which ELM327 Classic adapters don't use.
+        link.begin("ESP32-Gauge", true, true);
         link.setPin(config::kObdBluetoothPin, strlen(config::kObdBluetoothPin));
         started = true;
     }

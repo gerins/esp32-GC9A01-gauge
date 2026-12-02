@@ -29,8 +29,8 @@ constexpr uint32_t kCoolantCold = 0x3B82F6;   // Left arc, lower end
 constexpr uint32_t kCoolantHot = 0xF59E0B;    // Left arc, upper end
 constexpr uint32_t kIntakeAirColor = 0x06B6D4;  // Right arc
 constexpr uint32_t kMapColor = 0xF59E0B;      // Outer ring
-constexpr uint32_t kThrottleColor = 0x3B82F6; // Middle ring
-constexpr uint32_t kVoltColor = 0xEF4444;     // Inner ring
+constexpr uint32_t kThrottleColor = 0x22C55E; // Middle ring
+constexpr uint32_t kVoltColor = 0x3B82F6;     // Inner ring
 
 /************************************************************************************
  *            Geometry (screen pixels, origin top-left, 240x240)
@@ -62,7 +62,7 @@ constexpr int kGradientSegments = 14;
 /************************************************************************************
  *            Fonts
  ************************************************************************************/
-constexpr int32_t kRpmFontSize = 56;
+constexpr int32_t kRpmFontSize = 53;
 constexpr int32_t kValueFontSize = 16;
 constexpr int32_t kStatFontSize = 15;  // Values beside the rings
 
@@ -71,9 +71,14 @@ const lv_font_t *rpmFont = smallFont;
 const lv_font_t *valueFont = smallFont;
 const lv_font_t *statFont = smallFont;
 
+// Each font keeps rendered letters in a cache. The screen only ever uses digits, a few letters
+// and symbols, so a small cache is enough and leaves RAM for Bluetooth.
+constexpr size_t kFontCacheGlyphs = 24;
+
 // Renders Montserrat Bold at any pixel size. Falls back to the small built-in font if out of memory.
 const lv_font_t *createBoldFont(int32_t size) {
-    lv_font_t *font = lv_tiny_ttf_create_data(montserrat_bold_ttf, montserrat_bold_ttf_size, size);
+    lv_font_t *font = lv_tiny_ttf_create_data_ex(montserrat_bold_ttf, montserrat_bold_ttf_size, size, LV_FONT_KERNING_NORMAL,
+                                                 kFontCacheGlyphs);
     if (font == nullptr) {
         LV_LOG_WARN("Could not create %d px font", static_cast<int>(size));
         return smallFont;
@@ -165,6 +170,30 @@ void createCoolantEdge(lv_obj_t *parent) {
         lv_obj_set_hidden(segment, true);
         coolantSegments[i] = segment;
     }
+
+    // Two short white ticks inside the arc marking the optimum range (thermostat open .. fan).
+    // Created after the segments so they sit on top of the fill.
+    static lv_point_precise_t tickPoints[2][2];  // LVGL keeps a pointer to these, so they must outlive the call
+    const float tickTemps[2] = {config::kCoolantOptimumLow, config::kCoolantOptimumHigh};
+    for (int i = 0; i < 2; i++) {
+        const float degrees = kLeftStart + toFraction(tickTemps[i], config::kCoolantMin, config::kCoolantMax) * (kLeftEnd - kLeftStart);
+        const float radians = degrees * 3.14159265f / 180;
+        // Stays within the arc's width; 1 px in from each edge because the rounded line caps add ~1 px.
+        const float inner = kEdgeDiameter / 2 - kEdgeWidth + 1;
+        const float outer = kEdgeDiameter / 2 - 1;
+        tickPoints[i][0].x = static_cast<lv_value_precise_t>(lroundf(kCenter + inner * cosf(radians)));
+        tickPoints[i][0].y = static_cast<lv_value_precise_t>(lroundf(kCenter + inner * sinf(radians)));
+        tickPoints[i][1].x = static_cast<lv_value_precise_t>(lroundf(kCenter + outer * cosf(radians)));
+        tickPoints[i][1].y = static_cast<lv_value_precise_t>(lroundf(kCenter + outer * sinf(radians)));
+
+        lv_obj_t *tick = lv_line_create(parent);
+        lv_line_set_points(tick, tickPoints[i], 2);
+        lv_obj_set_pos(tick, 0, 0);
+        lv_obj_set_style_line_width(tick, 2, LV_PART_MAIN);
+        lv_obj_set_style_line_color(tick, lv_color_hex(kTextPrimary), LV_PART_MAIN);
+        lv_obj_set_style_line_rounded(tick, true, LV_PART_MAIN);
+        lv_obj_set_clickable(tick, false);
+    }
 }
 
 void setCoolantEdge(float fraction) {
@@ -249,12 +278,11 @@ void showConnection(bool connected, bool connecting) {
     }
 }
 
-// No fault: grey "RPM" ("DEMO" while showing simulated values).
-// Check engine light on: red warning icon + first code, e.g. "P0301 +1".
-void showFault(uint8_t faultCount, const char *faultCode, bool isDemo) {
+// No fault: grey "RPM". Check engine light on: red warning icon + first code, e.g. "P0301 +1".
+void showFault(uint8_t faultCount, const char *faultCode) {
     char text[24];
     if (faultCount == 0) {
-        snprintf(text, sizeof(text), isDemo ? "DEMO" : "RPM");
+        snprintf(text, sizeof(text), "RPM");
     } else if (faultCount == 1) {
         snprintf(text, sizeof(text), LV_SYMBOL_WARNING " %s", faultCode);
     } else {
@@ -350,7 +378,7 @@ void show(const VehicleData &d) {
     char text[24];
 
     showConnection(d.obdConnected, d.obdConnecting);
-    showFault(d.faultCount, d.faultCode, d.isDemo);
+    showFault(d.faultCount, d.faultCode);
     showRpm(d.rpm);
 
     // Bottom: engine load
