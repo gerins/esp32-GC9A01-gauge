@@ -12,6 +12,8 @@
  *    - Display pins and SPI speed: libraries/TFT_eSPI/User_Setups/Setup200_GC9A01.h
  *    - LVGL options: libraries/lv_conf.h (needs LV_USE_TFT_ESPI 1 and LV_USE_TINY_TTF 1)
  ************************************************************************************/
+#include <esp_system.h>
+#include <esp_task_wdt.h>
 #include <lvgl.h>
 
 #include "config.h"
@@ -52,10 +54,42 @@ static void initDisplay() {
 }
 
 /************************************************************************************
+ *            Watchdog
+ ************************************************************************************/
+// Subscribes the main loop to the ESP32 task watchdog. loop() must call esp_task_wdt_reset()
+// at least every kWatchdogTimeoutMs, or the chip reboots (and logs why on the next start).
+static void startWatchdog() {
+    esp_task_wdt_config_t watchdog = {
+        .timeout_ms = config::kWatchdogTimeoutMs,
+        .idle_core_mask = 1 << 0,  // Also watch core 0's idle task (Bluetooth side), as Arduino does by default
+        .trigger_panic = true,     // Reboot instead of only printing a warning
+    };
+    if (esp_task_wdt_reconfigure(&watchdog) != ESP_OK) esp_task_wdt_init(&watchdog);  // Not started yet: start it
+    esp_task_wdt_add(nullptr);  // nullptr = the current task, which is the one running setup() and loop()
+}
+
+// Prints why the ESP32 last restarted, so a watchdog reboot or a power dip shows up on the Serial Monitor.
+static void logResetReason() {
+    const char *reason;
+    switch (esp_reset_reason()) {
+        case ESP_RST_POWERON: reason = "power on"; break;
+        case ESP_RST_SW: reason = "software restart"; break;
+        case ESP_RST_PANIC: reason = "crash (see the error printed before the reboot)"; break;
+        case ESP_RST_TASK_WDT:
+        case ESP_RST_INT_WDT:
+        case ESP_RST_WDT: reason = "WATCHDOG: the screen loop froze and was restarted"; break;
+        case ESP_RST_BROWNOUT: reason = "BROWNOUT: supply voltage dropped too low (check the 5 V supply)"; break;
+        default: reason = "other"; break;
+    }
+    Serial.printf("Last reset: %s\n", reason);
+}
+
+/************************************************************************************
  *            Arduino entry points
  ************************************************************************************/
 void setup() {
     Serial.begin(115200);
+    logResetReason();
     Serial.printf("LVGL v%d.%d.%d\n", lv_version_major(), lv_version_minor(), lv_version_patch());
 
     initDisplay();
@@ -63,6 +97,7 @@ void setup() {
     lv_refr_now(nullptr);  // Draw immediately instead of showing random pixels
 
     if (!config::kDemoMode) obd::begin();  // Starts the background OBD task
+    startWatchdog();
 }
 
 // Real OBD data when the adapter is answering. If it hasn't answered for kDemoFallbackMs,
@@ -85,12 +120,38 @@ static VehicleData currentReading(uint32_t now) {
     return demo;
 }
 
+// Startup sweep: fills `out` with every gauge at the same position (empty -> full -> empty, eased)
+// for kStartupSweepMs after the first frame. Returns false once the sweep is over.
+static bool startupSweep(uint32_t now, VehicleData &out) {
+    static uint32_t startMs = now;  // First call = first frame
+    const uint32_t elapsed = now - startMs;
+    if (config::kStartupSweepMs == 0 || elapsed >= config::kStartupSweepMs) return false;
+
+    const float t = static_cast<float>(elapsed) / config::kStartupSweepMs;  // 0..1
+    const float upDown = t < 0.5f ? t * 2 : (1 - t) * 2;                     // 0 -> 1 -> 0
+    const float f = 0.5f - 0.5f * cosf(upDown * PI);                         // Ease in and out
+    auto at = [f](float min, float max) { return min + f * (max - min); };
+
+    out = VehicleData{};
+    out.rpm = lroundf(at(0, config::kRpmRedline));
+    out.engineLoad = at(config::kLoadMin, config::kLoadMax);
+    out.timingAdvance = at(config::kTimingMin, config::kTimingMax);
+    out.coolantTemp = at(config::kCoolantMin, config::kCoolantMax);
+    out.intakeAirTemp = at(config::kIntakeAirMin, config::kIntakeAirMax);
+    out.batteryVoltage = at(config::kVoltMin, config::kVoltMax);
+    out.manifoldPressure = at(config::kMapMin, config::kMapMax);
+    out.throttle = at(config::kThrottleMin, config::kThrottleMax);
+    return true;
+}
+
 void loop() {
     // ~30 frames per second. OBD readings arrive slower (RPM ~5/s on K-line), so values are
     // smoothed every frame to glide toward each new reading instead of jumping.
     static constexpr uint32_t kFrameMs = 33;
     static uint32_t lastFrameMs = 0;
     static VehicleDataSmoother smoother;
+
+    esp_task_wdt_reset();  // "Still alive" for the watchdog; if loop() ever stops getting here, the ESP32 reboots
 
     const uint32_t now = millis();
     if (now - lastFrameMs >= kFrameMs) {
@@ -99,7 +160,10 @@ void loop() {
 
         VehicleData reading = currentReading(now);
         reading.fuelRateLph = estimateFuelRateLph(reading);
-        dashboard::show(smoother.update(reading, elapsed));
+        const VehicleData smoothed = smoother.update(reading, elapsed);  // Keeps running during the sweep
+
+        VehicleData sweep;
+        dashboard::show(startupSweep(now, sweep) ? sweep : smoothed);
     }
 
     // Memory report on the Serial Monitor (115200 baud) every 5 s. If "largest block" or

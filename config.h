@@ -18,6 +18,14 @@ constexpr uint32_t kDrawBufferPixels = kScreenWidth * kScreenHeight / 10;
 // How often the main loop services LVGL.
 constexpr uint32_t kLoopDelayMs = 5;
 
+// Watchdog: if the main loop (screen + data) stops running for this long, the ESP32 reboots
+// automatically instead of staying frozen. Normal loops take a few ms, a full redraw ~50 ms.
+constexpr uint32_t kWatchdogTimeoutMs = 5000;
+
+// Startup sweep: every gauge rises to full and falls back to empty when powered on,
+// like a car's instrument cluster. Total duration; 0 = no sweep.
+constexpr uint32_t kStartupSweepMs = 2000;
+
 /************************************************************************************
  *            Data source
  ************************************************************************************/
