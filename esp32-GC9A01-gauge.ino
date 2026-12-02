@@ -3,10 +3,12 @@
  *
  *  Watch-style dashboard for OBD2 engine data (RPM, load, timing advance, coolant,
  *  intake air, battery voltage, MAP, throttle), drawn with LVGL 9 through TFT_eSPI.
- *  Until OBD reading is added, config::kDemoMode shows animated fake values.
+ *  Data comes from an ELM327 adapter (WiFi or Bluetooth), or from animated fake values
+ *  when config::kDemoMode is true.
  *
  *  Setup:
  *    - Board: "ESP32 Dev Module", Partition Scheme: "Huge APP (3MB No OTA/1MB SPIFFS)".
+ *    - OBD adapter type and network/Bluetooth name: config.h
  *    - Display pins and SPI speed: libraries/TFT_eSPI/User_Setups/Setup200_GC9A01.h
  *    - LVGL options: libraries/lv_conf.h (needs LV_USE_TFT_ESPI 1 and LV_USE_TINY_TTF 1)
  ************************************************************************************/
@@ -15,6 +17,8 @@
 #include "config.h"
 #include "src/dashboard.h"
 #include "src/demo_data.h"
+#include "src/obd/obd_reader.h"
+#include "src/smoothing.h"
 
 #if !LV_USE_TFT_ESPI || !LV_USE_TINY_TTF
 #error "Set LV_USE_TFT_ESPI and LV_USE_TINY_TTF to 1 in lv_conf.h"
@@ -56,17 +60,24 @@ void setup() {
     initDisplay();
     dashboard::create(lv_screen_active());
     lv_refr_now(nullptr);  // Draw immediately instead of showing random pixels
+
+    if (!config::kDemoMode) obd::begin();  // Starts the background OBD task
 }
 
 void loop() {
-    // Update the data about 20 times a second, roughly what an OBD2 link can deliver.
-    static uint32_t lastDataMs = 0;
-    if (millis() - lastDataMs >= 50) {
-        lastDataMs = millis();
-        if (config::kDemoMode) {
-            dashboard::show(makeDemoData(lastDataMs));
-        }
-        // TODO: else read the values from the OBD2 adapter into a VehicleData and show it.
+    // ~30 frames per second. OBD readings arrive slower (RPM ~5/s on K-line), so values are
+    // smoothed every frame to glide toward each new reading instead of jumping.
+    static constexpr uint32_t kFrameMs = 33;
+    static uint32_t lastFrameMs = 0;
+    static VehicleDataSmoother smoother;
+
+    const uint32_t now = millis();
+    if (now - lastFrameMs >= kFrameMs) {
+        const float elapsed = static_cast<float>(now - lastFrameMs);
+        lastFrameMs = now;
+
+        const VehicleData reading = config::kDemoMode ? makeDemoData(now) : obd::latest();
+        dashboard::show(smoother.update(reading, elapsed));
     }
 
     lv_timer_handler();

@@ -21,8 +21,37 @@ constexpr uint32_t kLoopDelayMs = 5;
 /************************************************************************************
  *            Data source
  ************************************************************************************/
-// true = animated fake values (no car needed). Set to false once OBD reading is added.
-constexpr bool kDemoMode = true;
+// true = animated fake values, no car needed. false = read the car through the ELM327 adapter.
+constexpr bool kDemoMode = false;
+
+/************************************************************************************
+ *            OBD2 adapter (ELM327)
+ ************************************************************************************/
+// 0 = WiFi ELM327 (the ESP32 joins the adapter's own WiFi network)
+// 1 = Bluetooth Classic ELM327 (v1.5 recommended; BLE-only adapters are not supported)
+#define OBD_USE_BLUETOOTH 0
+
+// WiFi adapters: most cheap ones use these defaults. Check the network name on your phone.
+constexpr const char *kObdWifiSsid = "WiFi_OBDII";
+constexpr const char *kObdWifiPassword = "";
+constexpr const char *kObdHost = "192.168.0.10";
+constexpr uint16_t kObdPort = 35000;
+
+// Bluetooth adapters: the name shown when pairing on a phone, and its PIN (usually 1234 or 0000).
+constexpr const char *kObdBluetoothName = "OBDII";
+constexpr const char *kObdBluetoothPin = "1234";
+
+// Ask the ELM327 to reply as soon as the first answer arrives (faster). Some poor-quality
+// clones don't support this; set to false if every reading shows "--" or 0.
+constexpr bool kObdExpectSingleReply = true;
+
+/************************************************************************************
+ *            Display smoothing
+ *  Values glide toward each new reading instead of jumping. Larger = smoother but laggier.
+ ************************************************************************************/
+constexpr float kRpmSmoothingMs = 120;
+constexpr float kOtherSmoothingMs = 400;
+constexpr int32_t kRpmDisplayStep = 50;  // Round the big RPM number to this, so digits don't flicker
 
 /************************************************************************************
  *            Gauge ranges (value at empty arc .. value at full arc)

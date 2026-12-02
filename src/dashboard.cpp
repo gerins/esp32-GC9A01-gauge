@@ -251,8 +251,12 @@ void showRpm(int32_t rpm) {
         lv_obj_set_style_text_color(rpmLabel, lv_color_hex(overRedline ? kWarning : kTextPrimary), LV_PART_MAIN);
     }
 
+    // Round to the nearest step (e.g. 50) so the last digits don't flicker.
+    const int32_t step = config::kRpmDisplayStep > 0 ? config::kRpmDisplayStep : 1;
+    const int32_t rounded = (rpm + step / 2) / step * step;
+
     char text[12];
-    snprintf(text, sizeof(text), "%ld", static_cast<long>(rpm));
+    snprintf(text, sizeof(text), "%ld", static_cast<long>(rounded));
     setTextIfChanged(rpmLabel, text);
 }
 
