@@ -18,19 +18,18 @@ constexpr uint32_t kTrack = 0x2A2D33;  // Unfilled part of every arc/ring
 constexpr uint32_t kTextPrimary = 0xF2F2F2;
 constexpr uint32_t kTextSecondary = 0x9CA3AF;
 constexpr uint32_t kChipBackground = 0x1F2329;
+constexpr uint32_t kConnected = 0x4ADE80;     // WiFi icon when the OBD adapter answers
+constexpr uint32_t kDisconnected = 0x4B5563;  // WiFi icon otherwise
+constexpr uint32_t kWarning = 0xF87171;       // Trouble code, RPM past redline
 
-constexpr uint32_t kRpmEdge = 0x22C55E;     // Top arc
-constexpr uint32_t kTempCold = 0x3B82F6;    // Left arc, bottom end
-constexpr uint32_t kTempHot = 0xF59E0B;     // Left arc, top end
-constexpr uint32_t kVoltEdge = 0x06B6D4;    // Right arc
-constexpr uint32_t kRideEdge = 0x8B5CF6;    // Bottom arc
-constexpr uint32_t kRpmRing = 0xEF4444;     // Outer ring
-constexpr uint32_t kTempRing = 0xF59E0B;    // Middle ring
-constexpr uint32_t kVoltRing = 0x3B82F6;    // Inner ring
-constexpr uint32_t kWifiOnText = 0x4ADE80;
-constexpr uint32_t kWifiOnBg = 0x16331F;
-constexpr uint32_t kWifiOffText = 0xF87171;
-constexpr uint32_t kWifiOffBg = 0x3A1A1C;
+constexpr uint32_t kLoadColor = 0x22C55E;     // Bottom arc
+constexpr uint32_t kTimingColor = 0x8B5CF6;   // Top arc
+constexpr uint32_t kCoolantCold = 0x3B82F6;   // Left arc, lower end
+constexpr uint32_t kCoolantHot = 0xF59E0B;    // Left arc, upper end
+constexpr uint32_t kIntakeAirColor = 0x06B6D4;  // Right arc
+constexpr uint32_t kMapColor = 0xF59E0B;      // Outer ring
+constexpr uint32_t kThrottleColor = 0x3B82F6; // Middle ring
+constexpr uint32_t kVoltColor = 0xEF4444;     // Inner ring
 
 /************************************************************************************
  *            Geometry (screen pixels, origin top-left, 240x240)
@@ -42,29 +41,34 @@ constexpr int32_t kEdgeDiameter = 232;
 constexpr int32_t kEdgeWidth = 5;
 // Each edge arc spans 70 degrees, centred on 12, 9, 3 and 6 o'clock.
 constexpr int32_t kTopStart = 235, kTopEnd = 305;
-constexpr int32_t kLeftStart = 145, kLeftEnd = 215;  // 145 = lower end
+constexpr int32_t kLeftStart = 145, kLeftEnd = 215;   // 145 = lower end
 constexpr int32_t kRightStart = 325, kRightEnd = 35;  // 35 = lower end
 constexpr int32_t kBottomStart = 55, kBottomEnd = 125;
 
-constexpr int32_t kRingsX = 156, kRingsY = 98;
-constexpr int32_t kRingWidth = 6;
-constexpr int32_t kRingDiameters[] = {56, 42, 28};  // RPM, temperature, voltage
-
-constexpr int32_t kClockX = 85;
+constexpr int32_t kTopLabelY = 28, kBottomLabelY = 212;
+constexpr int32_t kRpmY = 72, kRpmCaptionY = 104;
 constexpr int32_t kLeftColumnX = 32, kRightColumnX = 208;  // Kept clear of the edge arcs
-constexpr int32_t kHoursY = 98, kMinutesY = 150;
+constexpr int32_t kColumnCaptionY = 96, kColumnValueY = 116, kColumnChipY = 136;
+
+// Rings + their values form one group, centred horizontally.
+constexpr int32_t kRingsX = 82, kRingsY = 158;
+constexpr int32_t kRingWidth = 7;
+constexpr int32_t kRingDiameters[] = {61, 45, 29};  // MAP (outer), throttle, voltage (inner)
+constexpr int32_t kStatX = 124, kStatFirstY = 141, kStatSpacing = 17;
 
 constexpr int kGradientSegments = 14;
 
 /************************************************************************************
  *            Fonts
  ************************************************************************************/
-constexpr int32_t kClockFontSize = 52;
+constexpr int32_t kRpmFontSize = 56;
 constexpr int32_t kValueFontSize = 16;
+constexpr int32_t kStatFontSize = 15;  // Values beside the rings
 
 const lv_font_t *smallFont = &lv_font_montserrat_14;  // Built-in; also has the LV_SYMBOL_* icons
-const lv_font_t *clockFont = smallFont;
+const lv_font_t *rpmFont = smallFont;
 const lv_font_t *valueFont = smallFont;
+const lv_font_t *statFont = smallFont;
 
 // Renders Montserrat Bold at any pixel size. Falls back to the small built-in font if out of memory.
 const lv_font_t *createBoldFont(int32_t size) {
@@ -80,22 +84,20 @@ const lv_font_t *createBoldFont(int32_t size) {
 /************************************************************************************
  *            Widgets
  ************************************************************************************/
-lv_obj_t *rpmEdge, *voltEdge, *rideEdge;
-lv_obj_t *tempSegments[kGradientSegments];
+lv_obj_t *loadEdge, *timingEdge, *intakeAirEdge;
+lv_obj_t *coolantSegments[kGradientSegments];
 lv_obj_t *rings[3];
 
-lv_obj_t *rpmPercentLabel;
-lv_obj_t *dateLabel;
-lv_obj_t *wifiChip, *wifiLabel;
-lv_obj_t *hoursLabel, *minutesLabel;
-lv_obj_t *tempSideValue, *voltSideValue;
-lv_obj_t *rpmStat, *tempStat, *voltStat;
-lv_obj_t *rideLabel;
+lv_obj_t *loadLabel, *timingLabel;
+lv_obj_t *wifiIcon;
+lv_obj_t *rpmLabel, *rpmCaption;  // Caption shows "RPM", or the trouble code when the check engine light is on
+lv_obj_t *coolantValue, *intakeAirValue;
+lv_obj_t *voltStat, *mapStat, *throttleStat;
 
 /************************************************************************************
  *            Helpers
  ************************************************************************************/
-float clampFraction(float value, float min, float max) {
+float toFraction(float value, float min, float max) {
     if (max <= min) return 0;
     const float f = (value - min) / (max - min);
     return f < 0 ? 0 : (f > 1 ? 1 : f);
@@ -110,6 +112,11 @@ lv_obj_t *makeLabel(lv_obj_t *parent, const lv_font_t *font, uint32_t color, con
     lv_obj_set_style_text_color(label, lv_color_hex(color), LV_PART_MAIN);
     lv_label_set_text(label, text);
     return label;
+}
+
+// lv_label_set_text redraws even when the text is the same; this skips that.
+void setTextIfChanged(lv_obj_t *label, const char *text) {
+    if (strcmp(lv_label_get_text(label), text) != 0) lv_label_set_text(label, text);
 }
 
 // A display-only arc centred at (x, y): no knob, not clickable, round ends.
@@ -141,40 +148,25 @@ lv_obj_t *makeEdgeArc(lv_obj_t *parent, int32_t start, int32_t end, uint32_t col
 
 void setArcFraction(lv_obj_t *arc, float fraction) { lv_arc_set_value(arc, lroundf(fraction * 1000)); }
 
-// Rounded "chip" with a label inside, sized to its content.
-lv_obj_t *makeChip(lv_obj_t *parent, uint32_t bg, lv_obj_t **labelOut, const lv_font_t *font, uint32_t textColor, const char *text) {
-    lv_obj_t *chip = lv_obj_create(parent);
-    lv_obj_remove_style_all(chip);
-    lv_obj_set_size(chip, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-    lv_obj_set_style_bg_color(chip, lv_color_hex(bg), LV_PART_MAIN);
-    lv_obj_set_style_bg_opa(chip, LV_OPA_COVER, LV_PART_MAIN);
-    lv_obj_set_style_radius(chip, LV_RADIUS_CIRCLE, LV_PART_MAIN);
-    lv_obj_set_style_pad_hor(chip, 8, LV_PART_MAIN);
-    lv_obj_set_style_pad_ver(chip, 1, LV_PART_MAIN);
-    lv_obj_set_clickable(chip, false);
-    *labelOut = makeLabel(chip, font, textColor, text);
-    return chip;
-}
-
 // Left edge arc: a grey track plus short coloured segments that fade from blue to orange.
 // (LVGL arcs can't draw a gradient along the curve, so it is built from segments.)
-void createTemperatureEdge(lv_obj_t *parent) {
+void createCoolantEdge(lv_obj_t *parent) {
     lv_obj_t *track = makeArc(parent, kCenter, kCenter, kEdgeDiameter, kEdgeWidth, kTrack);
     lv_arc_set_bg_angles(track, kLeftStart, kLeftEnd);
 
     for (int i = 0; i < kGradientSegments; i++) {
         const uint8_t mix = static_cast<uint8_t>(255 * i / (kGradientSegments - 1));
-        const lv_color_t color = lv_color_mix(lv_color_hex(kTempHot), lv_color_hex(kTempCold), mix);
+        const lv_color_t color = lv_color_mix(lv_color_hex(kCoolantHot), lv_color_hex(kCoolantCold), mix);
 
         lv_obj_t *segment = makeArc(parent, kCenter, kCenter, kEdgeDiameter, kEdgeWidth, kTrack);
         lv_obj_set_style_arc_color(segment, color, LV_PART_MAIN);
         lv_obj_set_style_arc_opa(segment, LV_OPA_TRANSP, LV_PART_INDICATOR);
         lv_obj_set_hidden(segment, true);
-        tempSegments[i] = segment;
+        coolantSegments[i] = segment;
     }
 }
 
-void setTemperatureEdge(float fraction) {
+void setCoolantEdge(float fraction) {
     const float span = kLeftEnd - kLeftStart;
     const float step = span / kGradientSegments;
     const float fillEnd = kLeftStart + fraction * span;
@@ -182,42 +174,86 @@ void setTemperatureEdge(float fraction) {
     for (int i = 0; i < kGradientSegments; i++) {
         const float start = kLeftStart + i * step;
         const bool visible = fillEnd > start;
-        lv_obj_set_hidden(tempSegments[i], !visible);
+        lv_obj_set_hidden(coolantSegments[i], !visible);
         if (visible) {
             const float end = fminf(start + step, fillEnd);
-            lv_arc_set_bg_angles(tempSegments[i], lroundf(start), lroundf(end));
+            lv_arc_set_bg_angles(coolantSegments[i], lroundf(start), lroundf(end));
         }
     }
 }
 
-// Side column: small caption on top, value in the middle, unit chip below.
+// Rounded "chip" with a label inside, sized to its content.
+lv_obj_t *makeChip(lv_obj_t *parent, const char *text) {
+    lv_obj_t *chip = lv_obj_create(parent);
+    lv_obj_remove_style_all(chip);
+    lv_obj_set_size(chip, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+    lv_obj_set_style_bg_color(chip, lv_color_hex(kChipBackground), LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(chip, LV_OPA_COVER, LV_PART_MAIN);
+    lv_obj_set_style_radius(chip, LV_RADIUS_CIRCLE, LV_PART_MAIN);
+    lv_obj_set_style_pad_hor(chip, 5, LV_PART_MAIN);
+    lv_obj_set_style_pad_ver(chip, 1, LV_PART_MAIN);
+    lv_obj_set_clickable(chip, false);
+    makeLabel(chip, smallFont, kTextSecondary, text);
+    return chip;
+}
+
+// Side column: small coloured caption, value, unit chip. Returns the value label.
 lv_obj_t *makeSideColumn(lv_obj_t *parent, int32_t x, const char *caption, uint32_t captionColor, const char *unit) {
-    lv_obj_t *captionLabel = makeLabel(parent, smallFont, captionColor, caption);
-    placeAt(captionLabel, x, 98);
+    placeAt(makeLabel(parent, smallFont, captionColor, caption), x, kColumnCaptionY);
 
     lv_obj_t *value = makeLabel(parent, valueFont, kTextPrimary, "--");
-    placeAt(value, x, 120);
+    placeAt(value, x, kColumnValueY);
 
-    lv_obj_t *unitLabel;
-    lv_obj_t *chip = makeChip(parent, kChipBackground, &unitLabel, smallFont, kTextSecondary, unit);
-    lv_obj_set_style_pad_hor(chip, 5, LV_PART_MAIN);
-    placeAt(chip, x, 142);
+    placeAt(makeChip(parent, unit), x, kColumnChipY);
     return value;
 }
 
-// One row under the rings: a coloured bullet and a value.
+// One row beside the rings: a coloured bullet and a value. Returns the value label.
 lv_obj_t *makeStatRow(lv_obj_t *parent, int32_t y, uint32_t color) {
     lv_obj_t *bullet = makeLabel(parent, smallFont, color, LV_SYMBOL_BULLET);
-    lv_obj_align(bullet, LV_ALIGN_TOP_LEFT, 130, y - 8);
+    lv_obj_align(bullet, LV_ALIGN_TOP_LEFT, kStatX, y - 8);
 
-    lv_obj_t *value = makeLabel(parent, valueFont, kTextPrimary, "--");
-    lv_obj_align(value, LV_ALIGN_TOP_LEFT, 142, y - 10);
+    lv_obj_t *value = makeLabel(parent, statFont, kTextPrimary, "--");
+    lv_obj_align(value, LV_ALIGN_TOP_LEFT, kStatX + 12, y - 9);
     return value;
 }
 
-// lv_label_set_text redraws even when the text is the same; this skips that.
-void setTextIfChanged(lv_obj_t *label, const char *text) {
-    if (strcmp(lv_label_get_text(label), text) != 0) lv_label_set_text(label, text);
+void showConnection(bool connected) {
+    static int8_t shown = -1;
+    if (shown == connected) return;
+    shown = connected;
+    lv_obj_set_style_text_color(wifiIcon, lv_color_hex(connected ? kConnected : kDisconnected), LV_PART_MAIN);
+}
+
+// No fault: grey "RPM". Check engine light on: red warning icon + first code, e.g. "P0301 +1".
+void showFault(uint8_t faultCount, const char *faultCode) {
+    char text[24];
+    if (faultCount == 0) {
+        snprintf(text, sizeof(text), "RPM");
+    } else if (faultCount == 1) {
+        snprintf(text, sizeof(text), LV_SYMBOL_WARNING " %s", faultCode);
+    } else {
+        snprintf(text, sizeof(text), LV_SYMBOL_WARNING " %s +%d", faultCode, faultCount - 1);
+    }
+    if (strcmp(lv_label_get_text(rpmCaption), text) == 0) return;
+
+    const bool hasFault = faultCount > 0;
+    lv_obj_set_style_text_font(rpmCaption, hasFault ? valueFont : smallFont, LV_PART_MAIN);
+    lv_obj_set_style_text_color(rpmCaption, lv_color_hex(hasFault ? kWarning : kTextSecondary), LV_PART_MAIN);
+    lv_label_set_text(rpmCaption, text);
+}
+
+void showRpm(int32_t rpm) {
+    static int8_t shownRedline = -1;
+    const bool overRedline = rpm >= config::kRpmRedline;
+    if (shownRedline != overRedline) {
+        shownRedline = overRedline;
+        lv_obj_set_style_text_color(rpmLabel, lv_color_hex(overRedline ? kWarning : kTextPrimary), LV_PART_MAIN);
+    }
+
+    char text[12];
+    snprintf(text, sizeof(text), "%ld", static_cast<long>(rpm));
+    setTextIfChanged(rpmLabel, text);
 }
 
 }  // namespace
@@ -226,121 +262,100 @@ void setTextIfChanged(lv_obj_t *label, const char *text) {
  *            Public API
  ************************************************************************************/
 void create(lv_obj_t *screen) {
-    clockFont = createBoldFont(kClockFontSize);
+    rpmFont = createBoldFont(kRpmFontSize);
     valueFont = createBoldFont(kValueFontSize);
+    statFont = createBoldFont(kStatFontSize);
 
     lv_obj_set_style_bg_color(screen, lv_color_hex(kBackground), LV_PART_MAIN);
     lv_obj_set_style_bg_opa(screen, LV_OPA_COVER, LV_PART_MAIN);
     lv_obj_set_scrollbar_mode(screen, LV_SCROLLBAR_MODE_OFF);
 
     // Edge arcs. Right and bottom fill "backwards" so every arc fills from its lower/left end.
-    rpmEdge = makeEdgeArc(screen, kTopStart, kTopEnd, kRpmEdge, LV_ARC_MODE_NORMAL);
-    createTemperatureEdge(screen);
-    voltEdge = makeEdgeArc(screen, kRightStart, kRightEnd, kVoltEdge, LV_ARC_MODE_REVERSE);
-    rideEdge = makeEdgeArc(screen, kBottomStart, kBottomEnd, kRideEdge, LV_ARC_MODE_REVERSE);
+    timingEdge = makeEdgeArc(screen, kTopStart, kTopEnd, kTimingColor, LV_ARC_MODE_NORMAL);
+    createCoolantEdge(screen);
+    intakeAirEdge = makeEdgeArc(screen, kRightStart, kRightEnd, kIntakeAirColor, LV_ARC_MODE_REVERSE);
+    loadEdge = makeEdgeArc(screen, kBottomStart, kBottomEnd, kLoadColor, LV_ARC_MODE_REVERSE);
 
-    rpmPercentLabel = makeLabel(screen, valueFont, kTextSecondary, "--%");
-    placeAt(rpmPercentLabel, kCenter, 30);
+    timingLabel = makeLabel(screen, valueFont, kTextSecondary, "ADV --");
+    placeAt(timingLabel, kCenter, kTopLabelY);
+    loadLabel = makeLabel(screen, valueFont, kTextSecondary, "LOAD --%");
+    placeAt(loadLabel, kCenter, kBottomLabelY);
 
-    // Date + WiFi chip
-    dateLabel = makeLabel(screen, valueFont, kTextSecondary, "---");
-    placeAt(dateLabel, 82, 58);
-    wifiChip = makeChip(screen, kWifiOffBg, &wifiLabel, valueFont, kWifiOffText, LV_SYMBOL_WIFI " OFF");
-    placeAt(wifiChip, 165, 58);
+    // Big RPM
+    rpmLabel = makeLabel(screen, rpmFont, kTextPrimary, "0");
+    placeAt(rpmLabel, kCenter, kRpmY);
 
-    // Big clock
-    hoursLabel = makeLabel(screen, clockFont, kTextPrimary, "--");
-    placeAt(hoursLabel, kClockX, kHoursY);
-    minutesLabel = makeLabel(screen, clockFont, kTextPrimary, "--");
-    placeAt(minutesLabel, kClockX, kMinutesY);
+    // Row below it: "RPM" (or the trouble code) + WiFi icon for the OBD adapter.
+    // A flex row keeps the pair centred when the caption text changes width.
+    lv_obj_t *captionRow = lv_obj_create(screen);
+    lv_obj_remove_style_all(captionRow);
+    lv_obj_set_size(captionRow, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(captionRow, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(captionRow, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(captionRow, 6, LV_PART_MAIN);
+    lv_obj_set_clickable(captionRow, false);
+    placeAt(captionRow, kCenter, kRpmCaptionY);
+    rpmCaption = makeLabel(captionRow, smallFont, kTextSecondary, "RPM");
+    wifiIcon = makeLabel(captionRow, smallFont, kDisconnected, LV_SYMBOL_WIFI);
+
+    // Side columns
+    coolantValue = makeSideColumn(screen, kLeftColumnX, "ENG", kCoolantHot, "\xC2\xB0" "C");
+    intakeAirValue = makeSideColumn(screen, kRightColumnX, "AIR", kIntakeAirColor, "\xC2\xB0" "C");
 
     // Concentric rings, full circles starting at 12 o'clock
-    const uint32_t ringColors[] = {kRpmRing, kTempRing, kVoltRing};
+    // Order is outer to inner; the value rows beside them follow the same order top to bottom.
+    const uint32_t ringColors[] = {kMapColor, kThrottleColor, kVoltColor};
     for (int i = 0; i < 3; i++) {
         rings[i] = makeArc(screen, kRingsX, kRingsY, kRingDiameters[i], kRingWidth, ringColors[i]);
         lv_arc_set_rotation(rings[i], 270);
         lv_arc_set_bg_angles(rings[i], 0, 360);
     }
-    rpmStat = makeStatRow(screen, 142, kRpmRing);
-    tempStat = makeStatRow(screen, 162, kTempRing);
-    voltStat = makeStatRow(screen, 182, kVoltRing);
+    mapStat = makeStatRow(screen, kStatFirstY, kMapColor);
+    throttleStat = makeStatRow(screen, kStatFirstY + kStatSpacing, kThrottleColor);
+    voltStat = makeStatRow(screen, kStatFirstY + 2 * kStatSpacing, kVoltColor);
 
-    // Side columns
-    tempSideValue = makeSideColumn(screen, kLeftColumnX, "ENG", kTempHot, "\xC2\xB0" "C");
-    voltSideValue = makeSideColumn(screen, kRightColumnX, LV_SYMBOL_BATTERY_FULL, kVoltEdge, "V");
-
-    // Ride time
-    rideLabel = makeLabel(screen, valueFont, kTextSecondary, "0h00m");
-    placeAt(rideLabel, kCenter, 206);
+    show(VehicleData{});
 }
 
-void setRpm(int32_t rpm) {
-    const float f = clampFraction(rpm, 0, config::kRpmMax);
-    setArcFraction(rpmEdge, f);
-    setArcFraction(rings[0], f);
+void show(const VehicleData &d) {
+    char text[24];
 
-    char text[16];
-    snprintf(text, sizeof(text), "%d%%", static_cast<int>(lroundf(f * 100)));
-    setTextIfChanged(rpmPercentLabel, text);
-    snprintf(text, sizeof(text), "%ld", static_cast<long>(rpm));
-    setTextIfChanged(rpmStat, text);
-}
+    showConnection(d.obdConnected);
+    showFault(d.faultCount, d.faultCode);
+    showRpm(d.rpm);
 
-void setEngineTemp(float celsius) {
-    const float f = clampFraction(celsius, config::kTempMin, config::kTempMax);
-    setTemperatureEdge(f);
-    setArcFraction(rings[1], f);
+    // Bottom: engine load
+    setArcFraction(loadEdge, toFraction(d.engineLoad, config::kLoadMin, config::kLoadMax));
+    snprintf(text, sizeof(text), "LOAD %.0f%%", d.engineLoad);
+    setTextIfChanged(loadLabel, text);
 
-    char text[16];
-    snprintf(text, sizeof(text), "%.0f", celsius);
-    setTextIfChanged(tempSideValue, text);
-    snprintf(text, sizeof(text), "%.0f\xC2\xB0", celsius);
-    setTextIfChanged(tempStat, text);
-}
+    // Top: timing advance
+    setArcFraction(timingEdge, toFraction(d.timingAdvance, config::kTimingMin, config::kTimingMax));
+    snprintf(text, sizeof(text), "ADV %.0f\xC2\xB0", d.timingAdvance);
+    setTextIfChanged(timingLabel, text);
 
-void setBatteryVoltage(float volts) {
-    const float f = clampFraction(volts, config::kVoltMin, config::kVoltMax);
-    setArcFraction(voltEdge, f);
-    setArcFraction(rings[2], f);
+    // Left: coolant
+    setCoolantEdge(toFraction(d.coolantTemp, config::kCoolantMin, config::kCoolantMax));
+    snprintf(text, sizeof(text), "%.0f", d.coolantTemp);
+    setTextIfChanged(coolantValue, text);
 
-    char text[16];
-    snprintf(text, sizeof(text), "%.1f", volts);
-    setTextIfChanged(voltSideValue, text);
-    snprintf(text, sizeof(text), "%.1fV", volts);
+    // Right: intake air
+    setArcFraction(intakeAirEdge, toFraction(d.intakeAirTemp, config::kIntakeAirMin, config::kIntakeAirMax));
+    snprintf(text, sizeof(text), "%.0f", d.intakeAirTemp);
+    setTextIfChanged(intakeAirValue, text);
+
+    // Rings, outer to inner: MAP, throttle, voltage
+    setArcFraction(rings[0], toFraction(d.manifoldPressure, config::kMapMin, config::kMapMax));
+    snprintf(text, sizeof(text), "%.0fkPa", d.manifoldPressure);
+    setTextIfChanged(mapStat, text);
+
+    setArcFraction(rings[1], toFraction(d.throttle, config::kThrottleMin, config::kThrottleMax));
+    snprintf(text, sizeof(text), "%.0f%%", d.throttle);
+    setTextIfChanged(throttleStat, text);
+
+    setArcFraction(rings[2], toFraction(d.batteryVoltage, config::kVoltMin, config::kVoltMax));
+    snprintf(text, sizeof(text), "%.1fV", d.batteryVoltage);
     setTextIfChanged(voltStat, text);
-}
-
-void setWifiConnected(bool connected) {
-    static int8_t shown = -1;
-    if (shown == connected) return;
-    shown = connected;
-
-    lv_obj_set_style_bg_color(wifiChip, lv_color_hex(connected ? kWifiOnBg : kWifiOffBg), LV_PART_MAIN);
-    lv_obj_set_style_text_color(wifiLabel, lv_color_hex(connected ? kWifiOnText : kWifiOffText), LV_PART_MAIN);
-    lv_label_set_text(wifiLabel, connected ? LV_SYMBOL_WIFI " ON" : LV_SYMBOL_WIFI " OFF");
-}
-
-void setTime(const struct tm &now) {
-    static const char *const kDays[] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
-
-    char text[24];
-    snprintf(text, sizeof(text), "%02d", now.tm_hour);
-    setTextIfChanged(hoursLabel, text);
-    snprintf(text, sizeof(text), "%02d", now.tm_min);
-    setTextIfChanged(minutesLabel, text);
-
-    // e.g. "Wed. 2·12" (day·month)
-    snprintf(text, sizeof(text), "%s. %d\xC2\xB7%d", kDays[now.tm_wday % 7], now.tm_mday, now.tm_mon + 1);
-    setTextIfChanged(dateLabel, text);
-}
-
-void setRideTime(uint32_t seconds) {
-    const uint32_t minutes = seconds / 60;
-    setArcFraction(rideEdge, clampFraction(minutes, 0, config::kRideGoalMinutes));
-
-    char text[24];
-    snprintf(text, sizeof(text), "%luh%02lum", static_cast<unsigned long>(minutes / 60), static_cast<unsigned long>(minutes % 60));
-    setTextIfChanged(rideLabel, text);
 }
 
 }  // namespace dashboard

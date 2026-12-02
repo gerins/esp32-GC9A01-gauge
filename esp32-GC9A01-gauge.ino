@@ -1,13 +1,12 @@
 /************************************************************************************
- *  ESP32 + GC9A01 round gauge
+ *  ESP32 + GC9A01 round engine gauge
  *
- *  Watch-style dashboard (RPM, engine temperature, battery voltage, ride time)
- *  with an SNTP-synced clock, drawn with LVGL 9 through TFT_eSPI.
+ *  Watch-style dashboard for OBD2 engine data (RPM, load, timing advance, coolant,
+ *  intake air, battery voltage, MAP, throttle), drawn with LVGL 9 through TFT_eSPI.
+ *  Until OBD reading is added, config::kDemoMode shows animated fake values.
  *
  *  Setup:
- *    - Copy secrets.example.h to secrets.h and set your WiFi details.
  *    - Board: "ESP32 Dev Module", Partition Scheme: "Huge APP (3MB No OTA/1MB SPIFFS)".
- *      The default 1.3 MB app partition is too small for LVGL + WiFi + the embedded font.
  *    - Display pins and SPI speed: libraries/TFT_eSPI/User_Setups/Setup200_GC9A01.h
  *    - LVGL options: libraries/lv_conf.h (needs LV_USE_TFT_ESPI 1 and LV_USE_TINY_TTF 1)
  ************************************************************************************/
@@ -15,13 +14,7 @@
 
 #include "config.h"
 #include "src/dashboard.h"
-#include "src/network_time.h"
-
-#if __has_include("secrets.h")
-#include "secrets.h"
-#else
-#error "secrets.h not found: copy secrets.example.h to secrets.h and set your WiFi details"
-#endif
+#include "src/demo_data.h"
 
 #if !LV_USE_TFT_ESPI || !LV_USE_TINY_TTF
 #error "Set LV_USE_TFT_ESPI and LV_USE_TINY_TTF to 1 in lv_conf.h"
@@ -62,27 +55,19 @@ void setup() {
 
     initDisplay();
     dashboard::create(lv_screen_active());
-
-    // Placeholder values until real sensors are connected.
-    dashboard::setRpm(3000);
-    dashboard::setEngineTemp(90);
-    dashboard::setBatteryVoltage(13.2f);
-    dashboard::setRideTime(0);
-
-    // Draw now so the screen isn't left showing random pixels while WiFi connects.
-    lv_refr_now(nullptr);
-
-    network_time::begin(WIFI_SSID, WIFI_PASSWORD, config::kTimeZone, config::kNtpServer);
+    lv_refr_now(nullptr);  // Draw immediately instead of showing random pixels
 }
 
 void loop() {
-    network_time::update();
-    dashboard::setWifiConnected(network_time::isConnected());
-
-    struct tm now;
-    if (network_time::now(now)) dashboard::setTime(now);  // Only redraws when the minute changes
-
-    dashboard::setRideTime(millis() / 1000);
+    // Update the data about 20 times a second, roughly what an OBD2 link can deliver.
+    static uint32_t lastDataMs = 0;
+    if (millis() - lastDataMs >= 50) {
+        lastDataMs = millis();
+        if (config::kDemoMode) {
+            dashboard::show(makeDemoData(lastDataMs));
+        }
+        // TODO: else read the values from the OBD2 adapter into a VehicleData and show it.
+    }
 
     lv_timer_handler();
     delay(config::kLoopDelayMs);

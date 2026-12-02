@@ -1,0 +1,19 @@
+#pragma once
+
+#include <stdint.h>
+
+// One snapshot of the values shown on the dashboard.
+// Each field maps to a standard OBD2 Mode 01 PID.
+struct VehicleData {
+    bool obdConnected = false;  // Car is answering OBD requests
+    int32_t rpm = 0;            // PID 0x0C, engine speed (rpm)
+    float engineLoad = 0;       // PID 0x04, calculated engine load (%)
+    float timingAdvance = 0;    // PID 0x0E, ignition timing advance (degrees before TDC)
+    float coolantTemp = 0;      // PID 0x05, engine coolant temperature (C)
+    float intakeAirTemp = 0;    // PID 0x0F, intake air temperature (C)
+    float batteryVoltage = 0;   // PID 0x42, control module voltage (V)
+    float manifoldPressure = 0; // PID 0x0B, intake manifold absolute pressure (kPa)
+    float throttle = 0;         // PID 0x11, throttle position (%)
+    uint8_t faultCount = 0;     // PID 0x01, number of stored trouble codes (check engine light)
+    char faultCode[6] = "";     // Mode 03, first stored trouble code, e.g. "P0301"
+};
