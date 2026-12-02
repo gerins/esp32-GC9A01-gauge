@@ -1,14 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 470" width="900" height="470" font-family="'Segoe UI', Arial, sans-serif">
-  <defs>
-    <linearGradient id="coolant" gradientUnits="userSpaceOnUse" x1="0" y1="185" x2="0" y2="55">
-      <stop offset="0" stop-color="#3B82F6"/>
-      <stop offset="1" stop-color="#F59E0B"/>
-    </linearGradient>
-  </defs>
   <rect x="0" y="0" width="900" height="470" rx="16" fill="#F8FAFC"/>
 
   <!-- Screen, drawn in the display's own 240x240 pixel coordinates (same as dashboard.cpp), scaled 1.6x -->
-  <g transform="translate(258 50) scale(1.6)" font-family="Montserrat, 'Segoe UI', Arial, sans-serif" font-weight="700" dominant-baseline="central" text-anchor="middle">
+  <g transform="translate(258 50) scale(1.6)" font-family="Montserrat, 'Segoe UI', Arial, sans-serif" font-weight="700" text-anchor="middle">
     <circle cx="120" cy="120" r="126" fill="#111827"/>
     <circle cx="120" cy="120" r="120" fill="#0B0C10"/>
 
@@ -19,53 +13,60 @@
       <path d="M27.0 185.1 A113.5 113.5 0 0 1 27.0 54.9"/>
       <path d="M213.0 54.9 A113.5 113.5 0 0 1 213.0 185.1"/>
     </g>
-    <!-- Edge arc fills -->
+    <!-- Edge arc fills: timing (top), load (bottom), coolant 89 C of 20-120 (left), intake air (right) -->
     <g fill="none" stroke-width="5" stroke-linecap="round">
       <path d="M54.9 27.0 A113.5 113.5 0 0 1 152.8 11.3" stroke="#8B5CF6"/>
       <path d="M146.1 230.5 A113.5 113.5 0 0 1 54.9 213.0" stroke="#22C55E"/>
-      <path d="M27.0 185.1 A113.5 113.5 0 0 1 9.5 93.9" stroke="url(#coolant)"/>
+      <path d="M27.0 185.1 A113.5 113.5 0 0 1 9.5 93.9" stroke="#EF4444"/>
       <path d="M232.9 132.1 A113.5 113.5 0 0 1 213.0 185.1" stroke="#06B6D4"/>
     </g>
-    <!-- Coolant optimum ticks: 78 C (thermostat opens) and 95 C -->
+    <!-- Coolant optimum ticks inside the arc: 78 C and 95 C -->
     <g stroke="#F2F2F2" stroke-width="2" stroke-linecap="round">
-      <line x1="12.5" y1="109.5" x2="1.6" y2="108.4"/>
-      <line x1="17.0" y1="87.5" x2="6.5" y2="84.2"/>
+      <line x1="8.5" y1="109.1" x2="5.5" y2="108.8"/>
+      <line x1="13.2" y1="86.3" x2="10.3" y2="85.4"/>
     </g>
 
-    <text x="120" y="28" font-size="16" fill="#9CA3AF">ADV 27°</text>
-    <text x="120" y="72" font-size="56" fill="#F2F2F2">4250</text>
-    <text x="110" y="104" font-size="13" fill="#9CA3AF">RPM</text>
+    <g dominant-baseline="central">
+      <text x="120" y="28" font-size="14" fill="#9CA3AF">ADV 27°</text>
+      <text x="120" y="72" font-size="53" fill="#F2F2F2">4250</text>
+      <text x="110" y="104" font-size="13" fill="#9CA3AF">RPM</text>
+
+      <!-- Side columns -->
+      <text x="32" y="96" font-size="13" fill="#EF4444">ENG</text>
+      <text x="32" y="116" font-size="16" fill="#F2F2F2">89</text>
+      <text x="208" y="96" font-size="13" fill="#06B6D4">AIR</text>
+      <text x="208" y="116" font-size="16" fill="#F2F2F2">33</text>
+
+      <text x="120" y="212" font-size="14" fill="#9CA3AF">LOAD 69%</text>
+    </g>
     <path d="M134 99.5 L140 105.5 L137 108.5 L137 97.5 L140 100.5 L134 106.5" fill="none" stroke="#4ADE80" stroke-width="1.4" stroke-linejoin="round"/>
 
-    <!-- Side columns -->
-    <text x="32" y="96" font-size="13" fill="#F59E0B">ENG</text>
-    <text x="32" y="116" font-size="16" fill="#F2F2F2">89</text>
     <rect x="18" y="127" width="28" height="18" rx="9" fill="#1F2329"/>
-    <text x="32" y="136" font-size="12" fill="#9CA3AF">°C</text>
-    <text x="208" y="96" font-size="13" fill="#06B6D4">AIR</text>
-    <text x="208" y="116" font-size="16" fill="#F2F2F2">33</text>
+    <text x="32" y="140" font-size="12" fill="#9CA3AF">°C</text>
     <rect x="194" y="127" width="28" height="18" rx="9" fill="#1F2329"/>
-    <text x="208" y="136" font-size="12" fill="#9CA3AF">°C</text>
+    <text x="208" y="140" font-size="12" fill="#9CA3AF">°C</text>
 
     <!-- Rings: MAP (outer), throttle, battery voltage (inner) -->
     <g fill="none" stroke-width="7" stroke-linecap="round">
       <circle cx="82" cy="158" r="27" stroke="#2A2D33"/>
       <circle cx="82" cy="158" r="19" stroke="#2A2D33"/>
       <circle cx="82" cy="158" r="11" stroke="#2A2D33"/>
-      <circle cx="82" cy="158" r="27" stroke="#F59E0B" stroke-dasharray="132.3 300" transform="rotate(-90 82 158)"/>
-      <circle cx="82" cy="158" r="19" stroke="#3B82F6" stroke-dasharray="64.5 300" transform="rotate(-90 82 158)"/>
-      <circle cx="82" cy="158" r="11" stroke="#EF4444" stroke-dasharray="58.1 300" transform="rotate(-90 82 158)"/>
-    </g>
-    <circle cx="128" cy="141" r="2" fill="#F59E0B"/>
-    <circle cx="128" cy="158" r="2" fill="#3B82F6"/>
-    <circle cx="128" cy="175" r="2" fill="#EF4444"/>
-    <g font-size="15" fill="#F2F2F2" text-anchor="start">
-      <text x="136" y="141">82kPa</text>
-      <text x="136" y="158">54%</text>
-      <text x="136" y="175">14.2V</text>
+      <circle cx="82" cy="158" r="27" stroke="#F97316" stroke-dasharray="132.3 300" transform="rotate(-90 82 158)"/>
+      <circle cx="82" cy="158" r="19" stroke="#FACC15" stroke-dasharray="64.5 300" transform="rotate(-90 82 158)"/>
+      <circle cx="82" cy="158" r="11" stroke="#3B82F6" stroke-dasharray="58.1 300" transform="rotate(-90 82 158)"/>
     </g>
 
-    <text x="120" y="212" font-size="16" fill="#9CA3AF">LOAD 69%</text>
+    <!-- Values beside the rings: MAP, throttle, fuel, voltage (numbers 15 px, units 11 px) -->
+    <circle cx="128" cy="130" r="2" fill="#F97316"/>
+    <circle cx="128" cy="147" r="2" fill="#FACC15"/>
+    <circle cx="128" cy="164" r="2" fill="#9CA3AF"/>
+    <circle cx="128" cy="181" r="2" fill="#3B82F6"/>
+    <g font-size="15" fill="#F2F2F2" text-anchor="start">
+      <text x="136" y="135.5">82<tspan font-size="11" dx="1">kPa</tspan></text>
+      <text x="136" y="152.5">54%</text>
+      <text x="136" y="169.5">15.4<tspan font-size="11" dx="1">km/L</tspan></text>
+      <text x="136" y="186.5">14.2<tspan font-size="11" dx="1">V</tspan></text>
+    </g>
   </g>
 
   <!-- Callouts -->
@@ -77,11 +78,11 @@
     <polyline points="660,120 543,165"/>
     <polyline points="660,200 477,216"/>
     <polyline points="660,285 621,304"/>
-    <polyline points="660,355 540,303"/>
+    <polyline points="660,355 545,315"/>
   </g>
   <g fill="#6B7280">
     <circle cx="403" cy="67" r="3.5"/><circle cx="271" cy="273" r="3.5"/><circle cx="346" cy="303" r="3.5"/><circle cx="418" cy="421" r="3.5"/>
-    <circle cx="543" cy="165" r="3.5"/><circle cx="477" cy="216" r="3.5"/><circle cx="621" cy="304" r="3.5"/><circle cx="540" cy="303" r="3.5"/>
+    <circle cx="543" cy="165" r="3.5"/><circle cx="477" cy="216" r="3.5"/><circle cx="621" cy="304" r="3.5"/><circle cx="545" cy="315" r="3.5"/>
   </g>
 
   <g font-size="14" text-anchor="end" fill="#111827">
@@ -89,13 +90,13 @@
     <text x="232" y="84" font-size="12" fill="#6B7280">top arc · −10° … 40°</text>
 
     <text x="232" y="196" font-weight="700">Coolant temperature</text>
-    <text x="232" y="214" font-size="12" fill="#6B7280">left arc (blue → orange)</text>
-    <text x="232" y="230" font-size="12" fill="#6B7280">+ ENG value · 20 … 120 °C</text>
+    <text x="232" y="214" font-size="12" fill="#6B7280">left arc + ENG value</text>
+    <text x="232" y="230" font-size="12" fill="#6B7280">20 … 120 °C</text>
     <text x="232" y="246" font-size="12" fill="#6B7280">white ticks: 78 … 95 °C optimum</text>
 
     <text x="232" y="296" font-weight="700">Rings, outer → inner</text>
-    <text x="232" y="314" font-size="12" fill="#6B7280">MAP (kPa) · throttle (%)</text>
-    <text x="232" y="330" font-size="12" fill="#6B7280">· battery voltage (V)</text>
+    <text x="232" y="314" font-size="12" fill="#6B7280">MAP (orange) · throttle (yellow)</text>
+    <text x="232" y="330" font-size="12" fill="#6B7280">· battery voltage (blue)</text>
 
     <text x="232" y="408" font-weight="700">Engine load</text>
     <text x="232" y="426" font-size="12" fill="#6B7280">bottom arc · 0 … 100 %</text>
@@ -113,7 +114,8 @@
     <text x="668" y="280" font-weight="700">Intake air temperature</text>
     <text x="668" y="298" font-size="12" fill="#6B7280">right arc + AIR value · 0 … 80 °C</text>
 
-    <text x="668" y="352" font-weight="700">Ring values</text>
-    <text x="668" y="370" font-size="12" fill="#6B7280">same colours and order</text>
+    <text x="668" y="352" font-weight="700">Values</text>
+    <text x="668" y="370" font-size="12" fill="#6B7280">MAP · throttle · fuel · voltage</text>
+    <text x="668" y="386" font-size="12" fill="#6B7280">fuel: km/L moving, L/h stopped</text>
   </g>
 </svg>

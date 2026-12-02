@@ -11,9 +11,15 @@ that works with an ELM327 app should work.
 ## Features
 
 - **Big RPM** in the centre, turning red past the redline
-- **Four edge arcs**: timing advance (top), engine load (bottom), coolant temperature (left,
-  blue → orange) and intake air temperature (right)
-- **Three rings**: MAP (outer), throttle (middle) and battery voltage (inner), with their values beside them
+- **Four edge arcs**: timing advance (top), engine load (bottom), coolant temperature (left, red)
+  and intake air temperature (right)
+- **Coolant optimum marks**: two white ticks on the coolant arc at 78 °C (thermostat opens) and
+  95 °C. Fill ending between them = engine at its best temperature
+- **Three rings**: MAP (outer, orange), throttle (middle, yellow) and battery voltage (inner, blue)
+- **Values beside the rings**: MAP, throttle, **fuel consumption** and battery voltage, numbers in
+  a larger font with smaller units (`82`kPa, `14.2`V)
+- **Fuel consumption**: km/L while moving, L/h when stopped, estimated from MAP, intake air
+  temperature and RPM (no fuel-rate sensor needed)
 - **Check-engine light**: the "RPM" caption is replaced by the trouble code, e.g. `⚠ P0301 +1`
 - **Connection status**: Bluetooth icon is solid green when connected and pulses blue while connecting
 - **Smooth on a slow bus**: RPM is polled most often, and every value glides between readings like a needle
@@ -116,7 +122,11 @@ use "ESP32 Dev Module" (same chip).
 | `kObdExpectSingleReply` | `true` | Faster replies; set `false` if all values stay at 0 |
 | `kRpmRedline` | `6500` | RPM turns red at or above this |
 | `kRpmSmoothingMs`, `kOtherSmoothingMs` | `120`, `400` | How quickly values glide to new readings |
-| Gauge ranges (`kCoolantMin/Max`, `kMapMax`, …) | see file | Value at an empty and a full arc |
+| Gauge ranges (`kCoolantMin/Max`, `kMapMax`, …) | see file | Value at an empty and a full arc (coolant: 20–120 °C) |
+| `kCoolantOptimumLow` / `kCoolantOptimumHigh` | `78` / `95` | Where the two white ticks sit on the coolant arc |
+| `kEngineDisplacementL` | `1.495` | Engine size, for the fuel estimate |
+| `kVolumetricEfficiency` | `0.80` | Fuel estimate calibration (see below) |
+| `kShowKmPerLAboveKmh` | `5` | Below this speed the fuel line shows L/h instead of km/L |
 
 ## How it works
 
@@ -143,7 +153,7 @@ in total. Three tricks keep the gauge responsive:
    | Value | How often |
    |---|---|
    | RPM | every other request (~5 per second) |
-   | Throttle, MAP | ~1–2 per second each |
+   | Throttle, MAP, speed | ~1 per second each |
    | Coolant, intake air, timing, load | every 1–2 seconds |
    | Battery voltage (`ATRV`) | once per second, measured by the adapter, so no K-line time |
    | Trouble codes | every 10 seconds |
@@ -166,8 +176,30 @@ PIDs the car doesn't support are detected (`NO DATA`) and skipped after three tr
 | Intake air temperature | `010F` | A − 40 °C |
 | MAP | `010B` | A kPa |
 | Throttle | `0111` | A × 100 / 255 % |
+| Vehicle speed (for km/L) | `010D` | A km/h |
 | Battery voltage | `ATRV` | read by the ELM327 at OBD pin 16 |
 | Trouble codes | `0101`, `03` | count + first stored code |
+| Fuel consumption | — | calculated, see below |
+
+### Fuel consumption estimate
+
+Older ECUs have no fuel-rate PID, so the gauge calculates it from the air the engine breathes
+("speed-density"), using values it already reads:
+
+```
+air (g/s)  = MAP / (0.287 × (IAT + 273)) × 1.495 L × RPM / 120 × VE
+fuel (L/h) = air ÷ 14.7 ÷ 740 g/L × 3600
+km/L       = speed ÷ fuel
+```
+
+- Shows **km/L** while moving and **L/h** when stopped (below 5 km/h).
+- Throttle closed above ~1300 rpm (coasting) = fuel cut-off, shown as `99.9` km/L.
+- Smoothed over ~1.5 s, since it jumps with every pedal movement.
+- Sanity check for the Accent 1.5: about 0.9 L/h at idle, about 15 km/L at a steady 60 km/h.
+
+**Calibration:** fill the tank, drive normally, and compare the gauge with the real km ÷ litres at
+the next fill-up. If the gauge shows *better* economy than reality, raise `kVolumetricEfficiency`
+a little (e.g. 0.80 → 0.85); if it shows *worse*, lower it.
 
 ## Project structure
 
@@ -178,6 +210,7 @@ src/
   dashboard.h/.cpp       The whole UI: arcs, rings, labels, colours, layout
   vehicle_data.h         One snapshot of all values shown
   smoothing.h            Makes values glide between readings
+  fuel.h                 Fuel consumption estimate (speed-density)
   demo_data.h/.cpp       Simulated drive (5-speed manual, 1.5 L petrol)
   obd/elm327.h/.cpp      ELM327 commands and reply parsing
   obd/obd_reader.h/.cpp  Background task: connection, priority polling
