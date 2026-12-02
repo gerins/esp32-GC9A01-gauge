@@ -61,34 +61,14 @@ constexpr int32_t kStatX = 124, kStatFirstY = 130, kStatSpacing = 17;
 /************************************************************************************
  *            Fonts
  ************************************************************************************/
-constexpr int32_t kRpmFontSize = 53;
-constexpr int32_t kValueFontSize = 16;
-constexpr int32_t kStatFontSize = 15;  // Numbers beside the rings
-constexpr int32_t kUnitFontSize = 11;  // Units beside those numbers (kPa, V, km/L, L/h)
-constexpr int32_t kArcLabelFontSize = 14;  // "ADV" (top) and "LOAD" (bottom) labels, ~10% under kValueFontSize
-
-const lv_font_t *smallFont = &lv_font_montserrat_14;  // Built-in; also has the LV_SYMBOL_* icons
-const lv_font_t *rpmFont = smallFont;
-const lv_font_t *valueFont = smallFont;
-const lv_font_t *statFont = smallFont;
-const lv_font_t *unitFont = smallFont;
-const lv_font_t *arcLabelFont = smallFont;
-
-// Each font keeps rendered letters in a cache. The screen only ever uses digits, a few letters
-// and symbols, so a small cache is enough and leaves RAM for Bluetooth.
-constexpr size_t kFontCacheGlyphs = 24;
-
-// Renders Montserrat Bold at any pixel size. Falls back to the small built-in font if out of memory.
-const lv_font_t *createBoldFont(int32_t size) {
-    lv_font_t *font = lv_tiny_ttf_create_data_ex(montserrat_bold_ttf, montserrat_bold_ttf_size, size, LV_FONT_KERNING_NORMAL,
-                                                 kFontCacheGlyphs);
-    if (font == nullptr) {
-        LV_LOG_WARN("Could not create %d px font", static_cast<int>(size));
-        return smallFont;
-    }
-    font->fallback = smallFont;  // Glyphs missing from Montserrat (LV_SYMBOL_* icons) come from here
-    return font;
-}
+// Montserrat Bold, pre-rendered into flash (see fonts/fonts.h): no RAM used for glyphs.
+// To change a size, edit tools/make_fonts.ps1, re-run it, and update the names here.
+const lv_font_t *const smallFont = &lv_font_montserrat_14;  // Built-in; also has the LV_SYMBOL_* icons
+const lv_font_t *const rpmFont = &font_bold_53;
+const lv_font_t *const valueFont = &font_bold_16;
+const lv_font_t *const statFont = &font_bold_15;      // Numbers beside the rings
+const lv_font_t *const unitFont = &font_bold_11;      // Units beside those numbers (kPa, V, km/L, L/h)
+const lv_font_t *const arcLabelFont = &font_bold_14;  // "ADV" (top) and "LOAD" (bottom) labels
 
 /************************************************************************************
  *            Widgets
@@ -314,12 +294,6 @@ void showRpm(int32_t rpm) {
  *            Public API
  ************************************************************************************/
 void create(lv_obj_t *screen) {
-    rpmFont = createBoldFont(kRpmFontSize);
-    valueFont = createBoldFont(kValueFontSize);
-    statFont = createBoldFont(kStatFontSize);
-    unitFont = createBoldFont(kUnitFontSize);
-    arcLabelFont = createBoldFont(kArcLabelFontSize);
-
     lv_obj_set_style_bg_color(screen, lv_color_hex(kBackground), LV_PART_MAIN);
     lv_obj_set_style_bg_opa(screen, LV_OPA_COVER, LV_PART_MAIN);
     lv_obj_set_scrollbar_mode(screen, LV_SCROLLBAR_MODE_OFF);

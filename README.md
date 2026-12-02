@@ -91,7 +91,6 @@ Copy `libraries/lvgl/lv_conf_template.h` to `libraries/lv_conf.h` (next to the `
 #if 1                                       // first line: enable the file
 #define LV_USE_STDLIB_MALLOC LV_STDLIB_CLIB  // use the ESP32 heap instead of a fixed 64 KB pool
 #define LV_USE_TFT_ESPI      1               // LVGL's TFT_eSPI display driver
-#define LV_USE_TINY_TTF      1               // renders the bold Montserrat font at any size
 #define LV_USE_LOG           1               // optional: LVGL warnings on the Serial Monitor
 ```
 
@@ -103,7 +102,7 @@ Copy `libraries/lvgl/lv_conf_template.h` to `libraries/lv_conf.h` (next to the `
 | Partition Scheme | **Huge APP (3MB No OTA/1MB SPIFFS)** |
 | Port | The ESP32's COM port |
 
-The default 1.3 MB app partition is too small for LVGL + Bluetooth + the embedded font (the
+The default 1.3 MB app partition is too small for LVGL + Bluetooth + the bitmap fonts (the
 sketch is about 1.4 MB). The "DOIT ESP32 DEVKIT V1" board profile has no partition option, so
 use "ESP32 Dev Module" (same chip).
 
@@ -214,7 +213,8 @@ src/
   demo_data.h/.cpp       Simulated drive (5-speed manual, 1.5 L petrol)
   obd/elm327.h/.cpp      ELM327 commands and reply parsing
   obd/obd_reader.h/.cpp  Background task: connection, priority polling
-  fonts/                 Montserrat Bold TTF, embedded for LVGL Tiny TTF
+  fonts/                 Montserrat Bold bitmap fonts, stored in flash (no RAM used)
+tools/make_fonts.ps1     Regenerates src/fonts/ from tools/Montserrat-Bold.ttf
 docs/                    Images used in this README
 ```
 

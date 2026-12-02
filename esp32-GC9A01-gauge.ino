@@ -10,7 +10,7 @@
  *    - Board: "ESP32 Dev Module", Partition Scheme: "Huge APP (3MB No OTA/1MB SPIFFS)".
  *    - OBD adapter type and network/Bluetooth name: config.h
  *    - Display pins and SPI speed: libraries/TFT_eSPI/User_Setups/Setup200_GC9A01.h
- *    - LVGL options: libraries/lv_conf.h (needs LV_USE_TFT_ESPI 1 and LV_USE_TINY_TTF 1)
+ *    - LVGL options: libraries/lv_conf.h (needs LV_USE_TFT_ESPI 1)
  ************************************************************************************/
 #include <esp_system.h>
 #include <esp_task_wdt.h>
@@ -23,8 +23,8 @@
 #include "src/obd/obd_reader.h"
 #include "src/smoothing.h"
 
-#if !LV_USE_TFT_ESPI || !LV_USE_TINY_TTF
-#error "Set LV_USE_TFT_ESPI and LV_USE_TINY_TTF to 1 in lv_conf.h"
+#if !LV_USE_TFT_ESPI
+#error "Set LV_USE_TFT_ESPI to 1 in lv_conf.h"
 #endif
 
 /************************************************************************************
