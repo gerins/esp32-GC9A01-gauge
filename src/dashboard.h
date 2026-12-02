@@ -8,7 +8,7 @@
 //
 //   Top edge arc ........ ignition timing advance
 //   Bottom edge arc ..... engine load
-//   Left edge arc ....... coolant temperature (blue = cold, orange = hot)
+//   Left edge arc ....... coolant temperature (red), white ticks mark the optimum range
 //   Right edge arc ...... intake air temperature
 //   Side columns ........ coolant (left) and intake air (right) values with a °C chip
 //   Centre .............. big RPM (red past the redline); below it "RPM" (or the trouble code

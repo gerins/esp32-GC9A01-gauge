@@ -27,7 +27,7 @@ constexpr bool kDemoMode = false;
 // If the adapter hasn't answered for this long, show demo values (Bluetooth icon keeps pulsing) while the
 // OBD task keeps retrying in the background. Real data takes over as soon as it connects.
 // 0 = never fall back.
-constexpr uint32_t kDemoFallbackMs = 30000;
+constexpr uint32_t kDemoFallbackMs = 15000;
 
 /************************************************************************************
  *            OBD2 adapter (ELM327)

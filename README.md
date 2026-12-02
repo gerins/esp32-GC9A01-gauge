@@ -17,7 +17,7 @@ that works with an ELM327 app should work.
 - **Check-engine light**: the "RPM" caption is replaced by the trouble code, e.g. `⚠ P0301 +1`
 - **Connection status**: Bluetooth icon is solid green when connected and pulses blue while connecting
 - **Smooth on a slow bus**: RPM is polled most often, and every value glides between readings like a needle
-- **Demo mode**: if the adapter isn't connected after 30 s, a realistic simulated drive plays
+- **Demo mode**: if the adapter isn't connected after 15 s, a realistic simulated drive plays
   while it keeps retrying in the background (the Bluetooth icon keeps pulsing blue)
 
 ## Hardware
@@ -109,7 +109,7 @@ use "ESP32 Dev Module" (same chip).
 | Setting | Default | Meaning |
 |---|---|---|
 | `kDemoMode` | `false` | `true` = always show the simulated drive (no car needed) |
-| `kDemoFallbackMs` | `30000` | Switch to demo after this long without a connection (`0` = never) |
+| `kDemoFallbackMs` | `15000` | Switch to demo after this long without a connection (`0` = never) |
 | `OBD_USE_BLUETOOTH` | `1` | `1` = Bluetooth ELM327, `0` = WiFi ELM327 |
 | `kObdBluetoothName` / `kObdBluetoothPin` | `"OBDII"` / `"1234"` | Name shown when pairing on a phone, and its PIN (sometimes `0000`) |
 | `kObdWifiSsid`, `kObdHost`, `kObdPort` | `WiFi_OBDII`, `192.168.0.10`, `35000` | For WiFi adapters |
@@ -194,7 +194,7 @@ docs/                    Images used in this README
 | `Sketch too big` / `text section exceeds available space` | Board **ESP32 Dev Module** + Partition Scheme **Huge APP** |
 | Bluetooth icon keeps pulsing blue | Ignition on? Phone disconnected from the adapter? Name and PIN in `config.h` correct? Open the Serial Monitor (115200 baud) and read the `OBD:` lines |
 | Connected (green) but values stay at 0 | Set `kObdExpectSingleReply = false` |
-| Values move but the Bluetooth icon pulses blue | Demo mode: no connection for 30 s. Real data takes over as soon as the adapter answers |
+| Values move but the Bluetooth icon pulses blue | Demo mode: no connection for 15 s. Real data takes over as soon as the adapter answers |
 | Colours look blue in photos | Usually the phone camera on a dark screen; check in person |
 
 ## Credits

@@ -25,12 +25,11 @@ constexpr uint32_t kWarning = 0xF87171;       // Trouble code, RPM past redline
 
 constexpr uint32_t kLoadColor = 0x22C55E;     // Bottom arc
 constexpr uint32_t kTimingColor = 0x8B5CF6;   // Top arc
-constexpr uint32_t kCoolantCold = 0x3B82F6;   // Left arc, lower end
-constexpr uint32_t kCoolantHot = 0xF59E0B;    // Left arc, upper end
+constexpr uint32_t kCoolantColor = 0xEF4444;  // Left arc + ENG caption (red)
 constexpr uint32_t kIntakeAirColor = 0x06B6D4;  // Right arc
-constexpr uint32_t kMapColor = 0xF59E0B;      // Outer ring
-constexpr uint32_t kThrottleColor = 0x22C55E; // Middle ring
-constexpr uint32_t kVoltColor = 0x3B82F6;     // Inner ring
+constexpr uint32_t kMapColor = 0xF97316;      // Outer ring (orange)
+constexpr uint32_t kThrottleColor = 0xFACC15; // Middle ring (yellow)
+constexpr uint32_t kVoltColor = 0x3B82F6;     // Inner ring (blue)
 
 /************************************************************************************
  *            Geometry (screen pixels, origin top-left, 240x240)
@@ -57,7 +56,6 @@ constexpr int32_t kRingWidth = 7;
 constexpr int32_t kRingDiameters[] = {61, 45, 29};  // MAP (outer), throttle, voltage (inner)
 constexpr int32_t kStatX = 124, kStatFirstY = 141, kStatSpacing = 17;
 
-constexpr int kGradientSegments = 14;
 
 /************************************************************************************
  *            Fonts
@@ -91,7 +89,7 @@ const lv_font_t *createBoldFont(int32_t size) {
  *            Widgets
  ************************************************************************************/
 lv_obj_t *loadEdge, *timingEdge, *intakeAirEdge;
-lv_obj_t *coolantSegments[kGradientSegments];
+lv_obj_t *coolantEdge;
 lv_obj_t *rings[3];
 
 lv_obj_t *loadLabel, *timingLabel;
@@ -154,25 +152,12 @@ lv_obj_t *makeEdgeArc(lv_obj_t *parent, int32_t start, int32_t end, uint32_t col
 
 void setArcFraction(lv_obj_t *arc, float fraction) { lv_arc_set_value(arc, lroundf(fraction * 1000)); }
 
-// Left edge arc: a grey track plus short coloured segments that fade from blue to orange.
-// (LVGL arcs can't draw a gradient along the curve, so it is built from segments.)
+// Left edge arc (coolant), filling upward, with two white ticks marking the optimum range.
 void createCoolantEdge(lv_obj_t *parent) {
-    lv_obj_t *track = makeArc(parent, kCenter, kCenter, kEdgeDiameter, kEdgeWidth, kTrack);
-    lv_arc_set_bg_angles(track, kLeftStart, kLeftEnd);
-
-    for (int i = 0; i < kGradientSegments; i++) {
-        const uint8_t mix = static_cast<uint8_t>(255 * i / (kGradientSegments - 1));
-        const lv_color_t color = lv_color_mix(lv_color_hex(kCoolantHot), lv_color_hex(kCoolantCold), mix);
-
-        lv_obj_t *segment = makeArc(parent, kCenter, kCenter, kEdgeDiameter, kEdgeWidth, kTrack);
-        lv_obj_set_style_arc_color(segment, color, LV_PART_MAIN);
-        lv_obj_set_style_arc_opa(segment, LV_OPA_TRANSP, LV_PART_INDICATOR);
-        lv_obj_set_hidden(segment, true);
-        coolantSegments[i] = segment;
-    }
+    coolantEdge = makeEdgeArc(parent, kLeftStart, kLeftEnd, kCoolantColor, LV_ARC_MODE_NORMAL);
 
     // Two short white ticks inside the arc marking the optimum range (thermostat open .. fan).
-    // Created after the segments so they sit on top of the fill.
+    // Created after the arc so they sit on top of the fill.
     static lv_point_precise_t tickPoints[2][2];  // LVGL keeps a pointer to these, so they must outlive the call
     const float tickTemps[2] = {config::kCoolantOptimumLow, config::kCoolantOptimumHigh};
     for (int i = 0; i < 2; i++) {
@@ -197,19 +182,7 @@ void createCoolantEdge(lv_obj_t *parent) {
 }
 
 void setCoolantEdge(float fraction) {
-    const float span = kLeftEnd - kLeftStart;
-    const float step = span / kGradientSegments;
-    const float fillEnd = kLeftStart + fraction * span;
-
-    for (int i = 0; i < kGradientSegments; i++) {
-        const float start = kLeftStart + i * step;
-        const bool visible = fillEnd > start;
-        lv_obj_set_hidden(coolantSegments[i], !visible);
-        if (visible) {
-            const float end = fminf(start + step, fillEnd);
-            lv_arc_set_bg_angles(coolantSegments[i], lroundf(start), lroundf(end));
-        }
-    }
+    setArcFraction(coolantEdge, fraction);
 }
 
 // Rounded "chip" with a label inside, sized to its content.
@@ -356,7 +329,7 @@ void create(lv_obj_t *screen) {
     linkIcon = makeLabel(captionRow, smallFont, kDisconnected, OBD_USE_BLUETOOTH ? LV_SYMBOL_BLUETOOTH : LV_SYMBOL_WIFI);
 
     // Side columns
-    coolantValue = makeSideColumn(screen, kLeftColumnX, "ENG", kCoolantHot, "\xC2\xB0" "C");
+    coolantValue = makeSideColumn(screen, kLeftColumnX, "ENG", kCoolantColor, "\xC2\xB0" "C");
     intakeAirValue = makeSideColumn(screen, kRightColumnX, "AIR", kIntakeAirColor, "\xC2\xB0" "C");
 
     // Concentric rings, full circles starting at 12 o'clock
