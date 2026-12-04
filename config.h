@@ -18,13 +18,40 @@ constexpr uint32_t kDrawBufferPixels = kScreenWidth * kScreenHeight / 10;
 // How often the main loop services LVGL.
 constexpr uint32_t kLoopDelayMs = 5;
 
-// Watchdog: if the main loop (screen + data) stops running for this long, the ESP32 reboots
-// automatically instead of staying frozen. Normal loops take a few ms, a full redraw ~50 ms.
-constexpr uint32_t kWatchdogTimeoutMs = 5000;
+// Watchdog: if the main loop (screen + data) or the cruise control task stops running for this
+// long, the ESP32 reboots automatically (and the servo returns to idle on start) instead of
+// staying frozen. Normal loops take a few ms, a full redraw ~50 ms.
+constexpr uint32_t kWatchdogTimeoutMs = 3000;
 
 // Startup sweep: every gauge rises to full and falls back to empty when powered on,
 // like a car's instrument cluster. Total duration; 0 = no sweep.
 constexpr uint32_t kStartupSweepMs = 2000;
+
+/************************************************************************************
+ *            Cruise control (servo on the throttle)
+ *  Pins are fixed by the existing cruise control wiring. The display uses 13/14/26/27.
+ ************************************************************************************/
+constexpr bool kCruiseEnabled = true;  // false = servo, encoder and brake are not used at all
+
+constexpr uint8_t kPinEncoderClk = 18;
+constexpr uint8_t kPinEncoderDt = 19;
+constexpr uint8_t kPinEncoderButton = 21;  // To GND when pressed (internal pull-up)
+constexpr uint8_t kPinBrake = 22;          // From the 12 V brake light via a divider to 3.3 V; LOW = brake pressed
+constexpr uint8_t kPinServo = 23;          // Servo PWM signal
+
+constexpr int kServoMin = 50;              // Servo travel limits (degrees)
+constexpr int kServoMax = 178;
+constexpr int kServoIdleDefault = 86;      // Idle position until one is saved with a 2 s button hold
+constexpr int kServoStepDegrees = 2;       // Per encoder click
+constexpr int kServoPulseMinUs = 500;      // Servo pulse width range
+constexpr int kServoPulseMaxUs = 2400;
+
+constexpr uint32_t kBrakeDebounceMs = 250;   // Brake must read pressed this long before releasing cruise
+constexpr uint32_t kBrakeCooldownMs = 800;   // Ignore repeat brake triggers within this time
+constexpr uint32_t kShortPressMinMs = 50;    // Short press: release cruise, or resume it
+constexpr uint32_t kShortPressMaxMs = 500;
+constexpr uint32_t kSaveIdleHoldMs = 2000;   // Hold this long: save the current position as idle
+constexpr uint32_t kIdleSavedNoticeMs = 2000;  // How long "IDLE SAVED" shows on the gauge
 
 /************************************************************************************
  *            Firmware update over WiFi (details in secrets.h)

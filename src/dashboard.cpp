@@ -23,6 +23,8 @@ constexpr uint32_t kConnected = 0x4ADE80;     // Link icon: OBD adapter answerin
 constexpr uint32_t kConnecting = 0x3B82F6;    // Link icon: trying to connect (pulsing)
 constexpr uint32_t kDisconnected = 0x4B5563;  // Link icon: not using the adapter (solid)
 constexpr uint32_t kWarning = 0xF87171;       // Trouble code, RPM past redline
+constexpr uint32_t kCruiseColor = 0x4ADE80;   // "CRUISE 35%" while cruise holds the throttle
+constexpr uint32_t kIdleSavedColor = 0x60A5FA;  // "IDLE SAVED" notice
 // Arc and ring colours are user settings: see theme.h (defaults) and applyColors().
 
 /************************************************************************************
@@ -73,6 +75,7 @@ lv_obj_t *rings[3];
 
 lv_obj_t *loadLabel, *timingLabel;
 lv_obj_t *linkIcon;  // Bluetooth or WiFi symbol, matching the OBD adapter type
+lv_obj_t *cruiseLabel;  // "CRUISE 35%" while cruise holds the throttle, "IDLE SAVED" briefly after saving
 lv_obj_t *rpmLabel, *rpmCaption;  // Caption shows "RPM", or the trouble code when the check engine light is on
 lv_obj_t *coolantValue, *intakeAirValue;
 lv_obj_t *voltStat, *mapStat, *throttleStat;
@@ -324,6 +327,8 @@ void create(lv_obj_t *screen) {
     lv_obj_set_clickable(captionRow, false);
     placeAt(captionRow, kCenter, kRpmCaptionY);
     rpmCaption = makeLabel(captionRow, smallFont, kTextSecondary, "RPM");
+    cruiseLabel = makeLabel(captionRow, arcLabelFont, kCruiseColor, "");
+    lv_obj_set_hidden(cruiseLabel, true);
     linkIcon = makeLabel(captionRow, smallFont, kDisconnected, OBD_USE_BLUETOOTH ? LV_SYMBOL_BLUETOOTH : LV_SYMBOL_WIFI);
 
     // Side columns
@@ -362,6 +367,29 @@ void applyColors(const GaugeColors &c) {
         fill(rings[i], ringColors[i]);
         text(ringBullets[i], ringColors[i]);
     }
+}
+
+void showCruise(const cruise::Status &s) {
+    char text[24];
+    uint32_t color = kCruiseColor;
+    if (s.idleJustSaved) {
+        snprintf(text, sizeof(text), LV_SYMBOL_OK " IDLE SAVED");
+        color = kIdleSavedColor;
+    } else if (s.engaged) {
+        snprintf(text, sizeof(text), "CRUISE %d%%", s.percent);
+    } else {
+        text[0] = '\0';
+    }
+
+    const bool visible = text[0] != '\0';
+    lv_obj_set_hidden(cruiseLabel, !visible);
+    if (!visible) return;
+    static uint32_t shownColor = 0;
+    if (color != shownColor) {
+        shownColor = color;
+        lv_obj_set_style_text_color(cruiseLabel, lv_color_hex(color), LV_PART_MAIN);
+    }
+    setTextIfChanged(cruiseLabel, text);
 }
 
 void showWifiSearch(bool searching) {

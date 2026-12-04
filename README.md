@@ -25,6 +25,8 @@ that works with an ELM327 app should work.
 - **Smooth on a slow bus**: RPM is polled most often, and every value glides between readings like a needle
 - **Demo mode**: if the adapter isn't connected after 15 s, a realistic simulated drive plays
   while it keeps retrying in the background (the Bluetooth icon keeps pulsing blue)
+- **Cruise control**: a servo holds the throttle, set with a rotary encoder; the brake releases
+  it. The gauge shows `CRUISE 35%` while it holds the throttle
 
 ## Hardware
 
@@ -34,6 +36,7 @@ that works with an ELM327 app should work.
 | GC9A01 1.28" round display, 240×240, SPI | 7-pin module: VCC GND SCL SDA DC CS RST |
 | ELM327 **Bluetooth Classic v1.5** adapter | BLE-only adapters are not supported. Cheap "v2.1" clones are often unreliable. |
 | Jumper wires, breadboard | Keep display wires short (under ~10 cm) |
+| Cruise control: servo, rotary encoder with push button, brake signal | Brake signal from the 12 V brake light through a voltage divider to 3.3 V |
 
 ## Wiring
 
@@ -43,16 +46,16 @@ that works with an ELM327 app should work.
 |---|---|---|
 | VCC | **3V3** | Power (3.3 V, not 5 V) |
 | GND | **GND** | Ground |
-| SCL | **GPIO 18** (D18) | SPI clock |
-| SDA | **GPIO 23** (D23) | SPI data (MOSI) |
-| DC | **GPIO 2** (D2) | Data / command select |
-| CS | **GPIO 5** (D5) | Chip select |
+| SCL | **GPIO 14** (D14) | SPI clock |
+| SDA | **GPIO 13** (D13) | SPI data (MOSI) |
+| DC | **GPIO 27** (D27) | Data / command select |
+| CS | **GPIO 26** (D26) | Chip select |
 | RST | **3V3** | Held high; the display is reset by software |
 
-All the ESP32 pins used are on the same side of the DevKit V1 header.
+The display uses the ESP32's second SPI bus (HSPI), keeping GPIO 18, 19, 21, 22 and 23 free for
+the cruise control (encoder, brake input and servo). GPIO 25, 32 and 33 are still free.
 
-> **GPIO 2** is also the board's blue LED, so the LED flickers while the screen draws. If uploads
-> fail with "Failed to connect", move DC to GPIO 16 and change `TFT_DC` in the TFT_eSPI setup file.
+> The wiring diagram above still shows the old pins (18, 23, 5, 2); the table is current.
 
 ## Software setup
 
@@ -61,6 +64,7 @@ All the ESP32 pins used are on the same side of the DevKit V1 header.
 - **Arduino IDE 2.x** with the **esp32 by Espressif** board package (tested with 3.3.3)
 - **lvgl** 9.6.0 (Library Manager)
 - **TFT_eSPI** 2.5.43 (Library Manager)
+- **ESP32Servo** 3.2.1 (Library Manager), for the cruise control servo
 
 ### 2. Configure TFT_eSPI (display driver)
 
@@ -70,13 +74,16 @@ In `Documents/Arduino/libraries/TFT_eSPI/User_Setup_Select.h`, enable only:
 #include <User_Setups/Setup200_GC9A01.h>
 ```
 
-In `User_Setups/Setup200_GC9A01.h`, check the pins match the wiring above and lower the SPI speed:
+In `User_Setups/Setup200_GC9A01.h`, set the pins to match the wiring above, use the second SPI
+bus, lower the SPI speed, and comment out TFT_eSPI's own fonts (`LOAD_GLCD` … `LOAD_GFXFF`,
+`SMOOTH_FONT`), which LVGL doesn't use (saves ~20 KB of flash):
 
 ```cpp
-#define TFT_MOSI 23
-#define TFT_SCLK 18
-#define TFT_CS    5
-#define TFT_DC    2
+#define USE_HSPI_PORT
+#define TFT_MOSI 13
+#define TFT_SCLK 14
+#define TFT_CS   26
+#define TFT_DC   27
 #define SPI_FREQUENCY  20000000   // 27 MHz caused "glitter" noise on jumper wires
 ```
 
@@ -156,6 +163,47 @@ Settings are stored in the ESP32's flash, so they survive power-off and firmware
 
 > The first build compiles all of LVGL and takes several minutes. Later builds only recompile
 > what changed. Changing `lv_conf.h` or any board setting triggers a full rebuild.
+
+## Cruise control
+
+A servo pulls the throttle; a rotary encoder with a push button sets it. Wiring (fixed, from the
+original cruise control build):
+
+| Part | ESP32 pin |
+|---|---|
+| Encoder CLK | GPIO 18 |
+| Encoder DT | GPIO 19 |
+| Encoder button | GPIO 21 (to GND when pressed) |
+| Brake signal | GPIO 22 (12 V brake light → voltage divider → 3.3 V; LOW = brake pressed) |
+| Servo signal | GPIO 23 |
+
+Controls:
+
+| Action | What happens | Gauge shows |
+|---|---|---|
+| Rotate the encoder | Throttle moves 2° per click | `CRUISE 35%` while away from idle |
+| **Short press** while cruise holds the throttle | Remembers the position and releases to idle | indicator disappears |
+| **Short press** again | Resumes the remembered position | `CRUISE 35%` |
+| **Hold 2 s** | Saves the current position as the new idle | `✓ IDLE SAVED` for 2 s |
+| **Brake** (held 250 ms) | Remembers the position and releases to idle; a short press resumes | indicator disappears |
+
+Safety measures in the code:
+
+- The servo goes to idle first thing at every power-on and every restart.
+- Brake, encoder and button are checked every 1 ms in their own task, running above the screen's
+  priority, so drawing never delays the brake. While the brake is held, the encoder can only
+  move the throttle back toward idle.
+- If the screen loop or the cruise task ever stops for 3 s, the watchdog restarts the ESP32,
+  which puts the servo back to idle.
+- Cruise is locked to idle while the gauge is in update mode.
+
+The idle position is stored in flash under the same name as the standalone cruise control
+sketch, so an idle position saved there carries over. Pins, travel limits and timings are in
+`config.h`.
+
+> This code is not a replacement for a mechanical or electrical fail-safe. A brake switch that
+> cuts the servo's power directly (for example through a relay) protects you even if the ESP32
+> itself fails.
 
 ## Configuration (`config.h`)
 
@@ -260,6 +308,7 @@ src/
   fuel.h                 Fuel consumption estimate (speed-density)
   theme.h/.cpp           Arc and ring colours: defaults + saving to flash
   update_mode.h/.cpp     Startup WiFi check, web page (colours + firmware upload)
+  cruise.h/.cpp          Cruise control: servo, encoder, button, brake (own 1 ms task)
   demo_data.h/.cpp       Simulated drive (5-speed manual, 1.5 L petrol)
   obd/elm327.h/.cpp      ELM327 commands and reply parsing
   obd/obd_reader.h/.cpp  Background task: connection, priority polling

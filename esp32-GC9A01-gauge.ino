@@ -19,6 +19,7 @@
 #include <lvgl.h>
 
 #include "config.h"
+#include "src/cruise.h"
 #include "src/dashboard.h"
 #include "src/demo_data.h"
 #include "src/fuel.h"
@@ -99,6 +100,12 @@ static void logResetReason() {
  ************************************************************************************/
 void setup() {
     Serial.begin(115200);
+    // Watchdog first, so the cruise task is protected from its first run. setup() itself
+    // takes well under the timeout.
+    startWatchdog();
+    // Throttle servo to idle before anything else, then start the cruise control task.
+    cruise::begin();
+
     logResetReason();
     Serial.printf("LVGL v%d.%d.%d\n", lv_version_major(), lv_version_minor(), lv_version_patch());
 
@@ -110,7 +117,6 @@ void setup() {
     // Look for the update WiFi first. Bluetooth/OBD starts in loop() once that check is over,
     // because WiFi and Bluetooth together don't fit in RAM.
     update_mode::begin(WIFI_SSID, WIFI_PASSWORD);
-    startWatchdog();
 }
 
 // Real OBD data when the adapter is answering. If it hasn't answered for kDemoFallbackMs,
@@ -169,6 +175,7 @@ void loop() {
     // Startup WiFi check for firmware updates. In update mode the update screen replaces the
     // dashboard; otherwise Bluetooth/OBD starts as soon as the check is over and WiFi is off.
     update_mode::loop();
+    cruise::setLocked(update_mode::isActive());  // No cruise while in update mode (firmware/colour page)
     static bool obdStarted = false;
     if (!obdStarted && update_mode::isDone()) {
         obdStarted = true;
@@ -186,6 +193,7 @@ void loop() {
         lastFrameMs = now;
 
         dashboard::showWifiSearch(update_mode::isChecking());  // WiFi icon for the first seconds, then Bluetooth
+        dashboard::showCruise(cruise::status());
 
         VehicleData reading = currentReading(now);
         reading.fuelRateLph = estimateFuelRateLph(reading);
