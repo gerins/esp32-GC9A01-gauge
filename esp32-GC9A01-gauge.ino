@@ -60,7 +60,7 @@ static void initDisplay() {
 #endif
 
     lv_display_t *display = lv_tft_espi_create(config::kScreenWidth, config::kScreenHeight, drawBuffer, sizeof(drawBuffer));
-    lv_display_set_rotation(display, LV_DISPLAY_ROTATION_180);
+    lv_display_set_rotation(display, theme::lvglRotation());  // Saved from the web page (default 180°)
 }
 
 /************************************************************************************
@@ -102,8 +102,8 @@ void setup() {
     logResetReason();
     Serial.printf("LVGL v%d.%d.%d\n", lv_version_major(), lv_version_minor(), lv_version_patch());
 
+    theme::load();  // Colours and rotation saved from the web page (defaults if none)
     initDisplay();
-    theme::load();  // Colours saved from the web page (defaults if none)
     dashboard::create(lv_screen_active());
     lv_refr_now(nullptr);  // Draw immediately instead of showing random pixels
 

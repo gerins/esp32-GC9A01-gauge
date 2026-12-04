@@ -134,19 +134,25 @@ version running. The **first** upload after switching to the OTA partition schem
 by cable. To leave update mode without updating, use **Save & show gauge** (below), or turn the
 WiFi off and restart the gauge.
 
-### Changing colours
+### Changing rotation and colours
 
-The same page (in update mode) has a colour picker for each arc and ring: timing advance, engine
-load, coolant, intake air, MAP, throttle and battery voltage. The ENG/AIR captions and the ring
-bullets follow their arc or ring.
+The same page (in update mode) has:
+
+- **Rotation**: 0°, 90°, 180° or 270°, to match how the display is mounted. It turns the screen
+  as soon as you save.
+- **A colour picker for each arc and ring**: timing advance, engine load, coolant, intake air,
+  MAP, throttle and battery voltage. The ENG/AIR captions and the ring bullets follow their arc
+  or ring.
+
+Buttons:
 
 - **Save & show gauge**: saves, switches WiFi off and returns to the dashboard with the new
-  colours, so you can check them straight away.
+  settings, so you can check them straight away.
 - **Save only**: saves and stays in update mode.
-- **Reset to defaults**: back to the original colours (purple, green, red, cyan arcs; orange,
-  yellow, blue rings).
+- **Reset to defaults**: rotation 180° and the original colours (purple, green, red, cyan arcs;
+  orange, yellow, blue rings).
 
-Colours are stored in the ESP32's flash, so they survive power-off and firmware updates.
+Settings are stored in the ESP32's flash, so they survive power-off and firmware updates.
 
 > The first build compiles all of LVGL and takes several minutes. Later builds only recompile
 > what changed. Changing `lv_conf.h` or any board setting triggers a full rebuild.

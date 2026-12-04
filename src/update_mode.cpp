@@ -75,11 +75,12 @@ input[type=file],button{width:100%;margin:6px 0;padding:12px;font-size:16px;bord
 button{background:#3b82f6;border:0;font-weight:600}button.quiet{background:#1f2329;border:1px solid #2a2d33}
 label{display:flex;align-items:center;gap:12px;margin:8px 0}
 input[type=color]{width:52px;height:36px;padding:0;border:1px solid #2a2d33;border-radius:8px;background:none}
+select{padding:8px;font-size:16px;border-radius:8px;border:1px solid #2a2d33;background:#1f2329;color:#f2f2f2}
 progress{width:100%;height:14px}.msg{font-weight:600;color:#f2f2f2}
 </style></head><body>
 <h1>Engine gauge</h1>
-<h2>Colours</h2>
 <form id="colors">
+<h2>Screen</h2>
 )HTML";
 
 const char kPageBottom[] = R"HTML(</form>
@@ -87,8 +88,9 @@ const char kPageBottom[] = R"HTML(</form>
 <button class="quiet" onclick="saveColors('save')">Save only</button>
 <button class="quiet" onclick="saveColors('reset')">Reset to defaults</button>
 <p class="msg" id="cmsg"></p>
-<p>"Save &amp; show gauge" switches the gauge back to the dashboard with the new colours.
-This page stops working then; restart the gauge to return to update mode.</p>
+<p>Rotation changes as soon as you save. "Save &amp; show gauge" switches the gauge back to the
+dashboard with the new settings; this page stops working then, so restart the gauge to return
+to update mode.</p>
 
 <h2>Firmware update</h2>
 <p>In Arduino IDE: <b>Sketch &rarr; Export Compiled Binary</b>, then pick the
@@ -123,6 +125,18 @@ void sendPage() {
     String page;
     page.reserve(sizeof(kPageTop) + sizeof(kPageBottom) + theme::kEntryCount * 120);
     page += kPageTop;
+
+    // Rotation drop-down, current value selected
+    page += "<label><select name=\"rotation\">";
+    static const uint16_t kRotations[] = {0, 90, 180, 270};
+    for (uint16_t degrees : kRotations) {
+        char option[64];
+        snprintf(option, sizeof(option), "<option value=\"%u\"%s>%u&deg;</option>", degrees,
+                 degrees == theme::rotation() ? " selected" : "", degrees);
+        page += option;
+    }
+    page += "</select>Rotation (turns the whole screen)</label>\n<h2>Colours</h2>\n";
+
     const GaugeColors &colors = theme::current();
     for (int i = 0; i < theme::kEntryCount; i++) {
         const theme::Entry &e = theme::kEntries[i];
@@ -149,8 +163,16 @@ void saveColors() {
     const String action = server.arg("action");
     if (action == "reset") {
         theme::resetToDefaults();
-        server.send(200, "text/plain", "Default colours restored.");
+        lv_display_set_rotation(lv_display_get_default(), theme::lvglRotation());
+        server.send(200, "text/plain", "Default colours and rotation restored.");
         return;
+    }
+
+    // Rotation applies straight away, so you can see it turn while on this page.
+    const String rotation = server.arg("rotation");
+    if (rotation.length() > 0) {
+        theme::saveRotation(static_cast<uint16_t>(rotation.toInt()));
+        lv_display_set_rotation(lv_display_get_default(), theme::lvglRotation());
     }
 
     GaugeColors colors = theme::current();

@@ -1,8 +1,9 @@
 #pragma once
 
+#include <lvgl.h>
 #include <stdint.h>
 
-// Gauge colours that can be changed from the update web page.
+// Gauge colours and screen rotation that can be changed from the update web page.
 // Saved in the ESP32's flash (NVS), so they survive power-off and firmware updates.
 struct GaugeColors {
     uint32_t timing = 0x8B5CF6;     // Top arc: timing advance
@@ -25,9 +26,15 @@ struct Entry {
 extern const Entry kEntries[];
 extern const int kEntryCount;
 
-void load();                           // Read saved colours from flash (defaults where none saved)
+void load();                           // Read saved colours and rotation from flash (defaults where none saved)
 const GaugeColors &current();
 void save(const GaugeColors &colors);  // Store in flash and make current
-void resetToDefaults();
+void resetToDefaults();                // Colours and rotation back to defaults
+
+// Screen rotation in degrees: 0, 90, 180 or 270. 180 = how the gauge has been mounted so far.
+constexpr uint16_t kDefaultRotation = 180;
+uint16_t rotation();
+void saveRotation(uint16_t degrees);  // Ignores anything other than 0/90/180/270
+lv_display_rotation_t lvglRotation();  // The saved rotation as LVGL's value
 
 }  // namespace theme

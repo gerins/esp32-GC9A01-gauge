@@ -17,19 +17,46 @@ const int kEntryCount = sizeof(kEntries) / sizeof(kEntries[0]);
 
 namespace {
 constexpr const char *kNamespace = "gauge-colors";
+constexpr const char *kRotationKey = "rotation";
 GaugeColors colors;
+uint16_t rotationDegrees = kDefaultRotation;
+
+bool isValidRotation(uint16_t degrees) { return degrees == 0 || degrees == 90 || degrees == 180 || degrees == 270; }
 }  // namespace
 
 void load() {
     Preferences prefs;
     const GaugeColors defaults;
     colors = defaults;
+    rotationDegrees = kDefaultRotation;
     if (!prefs.begin(kNamespace, true)) return;  // Nothing saved yet: keep the defaults
     for (int i = 0; i < kEntryCount; i++) {
         const Entry &e = kEntries[i];
         colors.*e.field = prefs.getUInt(e.key, defaults.*e.field);
     }
+    const uint16_t saved = prefs.getUShort(kRotationKey, kDefaultRotation);
+    if (isValidRotation(saved)) rotationDegrees = saved;
     prefs.end();
+}
+
+uint16_t rotation() { return rotationDegrees; }
+
+void saveRotation(uint16_t degrees) {
+    if (!isValidRotation(degrees)) return;
+    rotationDegrees = degrees;
+    Preferences prefs;
+    if (!prefs.begin(kNamespace, false)) return;
+    prefs.putUShort(kRotationKey, degrees);
+    prefs.end();
+}
+
+lv_display_rotation_t lvglRotation() {
+    switch (rotationDegrees) {
+        case 90: return LV_DISPLAY_ROTATION_90;
+        case 180: return LV_DISPLAY_ROTATION_180;
+        case 270: return LV_DISPLAY_ROTATION_270;
+        default: return LV_DISPLAY_ROTATION_0;
+    }
 }
 
 const GaugeColors &current() { return colors; }
@@ -49,6 +76,7 @@ void resetToDefaults() {
         prefs.end();
     }
     colors = GaugeColors{};
+    rotationDegrees = kDefaultRotation;
 }
 
 }  // namespace theme
