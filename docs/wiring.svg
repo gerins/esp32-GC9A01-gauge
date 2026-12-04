@@ -1,72 +1,118 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 470" width="900" height="470" font-family="'Segoe UI', Arial, sans-serif">
-  <rect x="0" y="0" width="900" height="470" rx="16" fill="#F8FAFC"/>
-  <text x="450" y="30" text-anchor="middle" font-size="18" font-weight="700" fill="#111827">ESP32 DevKit V1 → GC9A01 round display (SPI)</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 600" width="1000" height="600" font-family="'Segoe UI', Arial, sans-serif">
+  <rect x="0" y="0" width="1000" height="600" rx="16" fill="#F8FAFC"/>
+  <text x="500" y="32" text-anchor="middle" font-size="18" font-weight="700" fill="#111827">ESP32 DevKit V1: GC9A01 display + cruise control</text>
 
   <!-- ESP32 board -->
-  <rect x="40" y="48" width="230" height="370" rx="10" fill="#1F2937"/>
-  <rect x="70" y="150" width="120" height="150" rx="6" fill="#4B5563"/>
-  <text x="130" y="220" text-anchor="middle" font-size="15" font-weight="700" fill="#F9FAFB">ESP32</text>
-  <text x="130" y="240" text-anchor="middle" font-size="12" fill="#D1D5DB">WROOM-32</text>
-  <rect x="100" y="400" width="60" height="22" rx="4" fill="#9CA3AF"/>
-  <text x="130" y="437" text-anchor="middle" font-size="11" fill="#6B7280">USB</text>
-  <text x="155" y="68" text-anchor="middle" font-size="11" fill="#9CA3AF">pin header (one side)</text>
+  <rect x="380" y="64" width="240" height="414" rx="10" fill="#1F2937"/>
+  <rect x="440" y="190" width="120" height="150" rx="6" fill="#4B5563"/>
+  <text x="500" y="258" text-anchor="middle" font-size="15" font-weight="700" fill="#F9FAFB">ESP32</text>
+  <text x="500" y="278" text-anchor="middle" font-size="12" fill="#D1D5DB">WROOM-32</text>
+  <rect x="470" y="478" width="60" height="20" rx="4" fill="#9CA3AF"/>
+  <text x="500" y="514" text-anchor="middle" font-size="11" fill="#6B7280">USB</text>
 
-  <!-- ESP32 header pins: used ones highlighted -->
+  <!-- Left header (top to bottom). Used pins highlighted. -->
+  <g font-size="12" text-anchor="start">
+    <circle cx="380" cy="90" r="4" fill="#6B7280"/><text x="392" y="94" fill="#6B7280">EN</text>
+    <circle cx="380" cy="116" r="4" fill="#6B7280"/><text x="392" y="120" fill="#6B7280">VP</text>
+    <circle cx="380" cy="142" r="4" fill="#6B7280"/><text x="392" y="146" fill="#6B7280">VN</text>
+    <circle cx="380" cy="168" r="4" fill="#6B7280"/><text x="392" y="172" fill="#6B7280">D34</text>
+    <circle cx="380" cy="194" r="4" fill="#6B7280"/><text x="392" y="198" fill="#6B7280">D35</text>
+    <circle cx="380" cy="220" r="4" fill="#6B7280"/><text x="392" y="224" fill="#6B7280">D32</text>
+    <circle cx="380" cy="246" r="4" fill="#6B7280"/><text x="392" y="250" fill="#6B7280">D33</text>
+    <circle cx="380" cy="272" r="4" fill="#6B7280"/><text x="392" y="276" fill="#6B7280">D25</text>
+    <circle cx="380" cy="298" r="5" fill="#F59E0B"/><text x="392" y="302" fill="#F9FAFB" font-weight="700">D26</text>
+    <circle cx="380" cy="324" r="5" fill="#F59E0B"/><text x="392" y="328" fill="#F9FAFB" font-weight="700">D27</text>
+    <circle cx="380" cy="350" r="5" fill="#F59E0B"/><text x="392" y="354" fill="#F9FAFB" font-weight="700">D14</text>
+    <circle cx="380" cy="376" r="4" fill="#6B7280"/><text x="392" y="380" fill="#6B7280">D12</text>
+    <circle cx="380" cy="402" r="5" fill="#F59E0B"/><text x="392" y="406" fill="#F9FAFB" font-weight="700">D13</text>
+    <circle cx="380" cy="428" r="5" fill="#F59E0B"/><text x="392" y="432" fill="#F9FAFB" font-weight="700">GND</text>
+    <circle cx="380" cy="454" r="4" fill="#6B7280"/><text x="392" y="458" fill="#6B7280">VIN</text>
+  </g>
+
+  <!-- Right header (top to bottom). Used pins highlighted. -->
   <g font-size="12" text-anchor="end">
-    <circle cx="260" cy="90" r="5" fill="#F59E0B"/><text x="250" y="94" fill="#F9FAFB" font-weight="700">3V3</text>
-    <circle cx="260" cy="111" r="5" fill="#F59E0B"/><text x="250" y="115" fill="#F9FAFB" font-weight="700">GND</text>
-    <circle cx="260" cy="132" r="4" fill="#6B7280"/><text x="250" y="136" fill="#6B7280">D15</text>
-    <circle cx="260" cy="153" r="5" fill="#F59E0B"/><text x="250" y="157" fill="#F9FAFB" font-weight="700">D2</text>
-    <circle cx="260" cy="174" r="4" fill="#6B7280"/><text x="250" y="178" fill="#6B7280">D4</text>
-    <circle cx="260" cy="195" r="4" fill="#6B7280"/><text x="250" y="199" fill="#6B7280">RX2</text>
-    <circle cx="260" cy="216" r="4" fill="#6B7280"/><text x="250" y="220" fill="#6B7280">TX2</text>
-    <circle cx="260" cy="237" r="5" fill="#F59E0B"/><text x="250" y="241" fill="#F9FAFB" font-weight="700">D5</text>
-    <circle cx="260" cy="258" r="5" fill="#F59E0B"/><text x="250" y="262" fill="#F9FAFB" font-weight="700">D18</text>
-    <circle cx="260" cy="279" r="4" fill="#6B7280"/><text x="250" y="283" fill="#6B7280">D19</text>
-    <circle cx="260" cy="300" r="4" fill="#6B7280"/><text x="250" y="304" fill="#6B7280">D21</text>
-    <circle cx="260" cy="321" r="4" fill="#6B7280"/><text x="250" y="325" fill="#6B7280">RX0</text>
-    <circle cx="260" cy="342" r="4" fill="#6B7280"/><text x="250" y="346" fill="#6B7280">TX0</text>
-    <circle cx="260" cy="363" r="4" fill="#6B7280"/><text x="250" y="367" fill="#6B7280">D22</text>
-    <circle cx="260" cy="384" r="5" fill="#F59E0B"/><text x="250" y="388" fill="#F9FAFB" font-weight="700">D23</text>
+    <circle cx="620" cy="90" r="5" fill="#F59E0B"/><text x="608" y="94" fill="#F9FAFB" font-weight="700">D23</text>
+    <circle cx="620" cy="116" r="5" fill="#F59E0B"/><text x="608" y="120" fill="#F9FAFB" font-weight="700">D22</text>
+    <circle cx="620" cy="142" r="4" fill="#6B7280"/><text x="608" y="146" fill="#6B7280">TX0</text>
+    <circle cx="620" cy="168" r="4" fill="#6B7280"/><text x="608" y="172" fill="#6B7280">RX0</text>
+    <circle cx="620" cy="194" r="5" fill="#F59E0B"/><text x="608" y="198" fill="#F9FAFB" font-weight="700">D21</text>
+    <circle cx="620" cy="220" r="5" fill="#F59E0B"/><text x="608" y="224" fill="#F9FAFB" font-weight="700">D19</text>
+    <circle cx="620" cy="246" r="5" fill="#F59E0B"/><text x="608" y="250" fill="#F9FAFB" font-weight="700">D18</text>
+    <circle cx="620" cy="272" r="4" fill="#6B7280"/><text x="608" y="276" fill="#6B7280">D5</text>
+    <circle cx="620" cy="298" r="4" fill="#6B7280"/><text x="608" y="302" fill="#6B7280">TX2</text>
+    <circle cx="620" cy="324" r="4" fill="#6B7280"/><text x="608" y="328" fill="#6B7280">RX2</text>
+    <circle cx="620" cy="350" r="4" fill="#6B7280"/><text x="608" y="354" fill="#6B7280">D4</text>
+    <circle cx="620" cy="376" r="4" fill="#6B7280"/><text x="608" y="380" fill="#6B7280">D2</text>
+    <circle cx="620" cy="402" r="4" fill="#6B7280"/><text x="608" y="406" fill="#6B7280">D15</text>
+    <circle cx="620" cy="428" r="5" fill="#F59E0B"/><text x="608" y="432" fill="#F9FAFB" font-weight="700">GND</text>
+    <circle cx="620" cy="454" r="5" fill="#F59E0B"/><text x="608" y="458" fill="#F9FAFB" font-weight="700">3V3</text>
   </g>
 
-  <!-- Display module -->
-  <rect x="640" y="95" width="220" height="250" rx="12" fill="#1E3A8A"/>
-  <circle cx="790" cy="220" r="62" fill="#0B0C10" stroke="#111827" stroke-width="6"/>
-  <text x="790" y="215" text-anchor="middle" font-size="13" font-weight="700" fill="#F2F2F2">GC9A01</text>
-  <text x="790" y="233" text-anchor="middle" font-size="11" fill="#9CA3AF">240×240</text>
-  <g font-size="12" font-weight="700" fill="#F9FAFB">
-    <circle cx="640" cy="130" r="5" fill="#F59E0B"/><text x="652" y="134">VCC</text>
-    <circle cx="640" cy="160" r="5" fill="#F59E0B"/><text x="652" y="164">GND</text>
-    <circle cx="640" cy="190" r="5" fill="#F59E0B"/><text x="652" y="194">SCL</text>
-    <circle cx="640" cy="220" r="5" fill="#F59E0B"/><text x="652" y="224">SDA</text>
-    <circle cx="640" cy="250" r="5" fill="#F59E0B"/><text x="652" y="254">DC</text>
-    <circle cx="640" cy="280" r="5" fill="#F59E0B"/><text x="652" y="284">CS</text>
-    <circle cx="640" cy="310" r="5" fill="#F59E0B"/><text x="652" y="314">RST</text>
+  <!-- Display module (left) -->
+  <rect x="30" y="150" width="205" height="240" rx="12" fill="#1E3A8A"/>
+  <circle cx="100" cy="270" r="58" fill="#0B0C10" stroke="#111827" stroke-width="6"/>
+  <text x="100" y="266" text-anchor="middle" font-size="13" font-weight="700" fill="#F2F2F2">GC9A01</text>
+  <text x="100" y="284" text-anchor="middle" font-size="11" fill="#9CA3AF">240×240</text>
+  <g font-size="12" font-weight="700" fill="#F9FAFB" text-anchor="end">
+    <circle cx="235" cy="180" r="5" fill="#F59E0B"/><text x="224" y="184">VCC</text>
+    <circle cx="235" cy="210" r="5" fill="#F59E0B"/><text x="224" y="214">GND</text>
+    <circle cx="235" cy="240" r="5" fill="#F59E0B"/><text x="224" y="244">SCL</text>
+    <circle cx="235" cy="270" r="5" fill="#F59E0B"/><text x="224" y="274">SDA</text>
+    <circle cx="235" cy="300" r="5" fill="#F59E0B"/><text x="224" y="304">DC</text>
+    <circle cx="235" cy="330" r="5" fill="#F59E0B"/><text x="224" y="334">CS</text>
+    <circle cx="235" cy="360" r="5" fill="#F59E0B"/><text x="224" y="364">RST</text>
   </g>
+  <text x="132" y="412" text-anchor="middle" font-size="13" font-weight="700" fill="#111827">Display (HSPI)</text>
 
-  <!-- Wires -->
+  <!-- Display wires -->
   <g fill="none" stroke-width="3.5" stroke-linejoin="round">
-    <polyline points="265,90 300,90 300,130 635,130" stroke="#DC2626"/>
-    <polyline points="265,111 330,111 330,160 635,160" stroke="#111827"/>
-    <polyline points="265,258 360,258 360,190 635,190" stroke="#EAB308"/>
-    <polyline points="265,384 390,384 390,220 635,220" stroke="#16A34A"/>
-    <polyline points="265,153 420,153 420,250 635,250" stroke="#7C3AED"/>
-    <polyline points="265,237 450,237 450,280 635,280" stroke="#EA580C"/>
-    <polyline points="635,310 480,310 480,130" stroke="#DC2626" stroke-dasharray="7 5"/>
+    <polyline points="240,180 260,180 260,540 650,540 650,454 625,454" stroke="#DC2626"/>
+    <polyline points="240,360 260,360" stroke="#DC2626" stroke-dasharray="6 4"/>
+    <polyline points="240,210 280,210 280,428 375,428" stroke="#111827"/>
+    <polyline points="240,240 300,240 300,350 375,350" stroke="#EAB308"/>
+    <polyline points="240,270 320,270 320,402 375,402" stroke="#16A34A"/>
+    <polyline points="240,300 340,300 340,324 375,324" stroke="#7C3AED"/>
+    <polyline points="240,330 360,330 360,298 375,298" stroke="#EA580C"/>
   </g>
-  <circle cx="480" cy="130" r="5" fill="#DC2626"/>
+  <circle cx="260" cy="360" r="5" fill="#DC2626"/>
+
+  <!-- Cruise control parts (right) -->
+  <rect x="790" y="62" width="180" height="56" rx="10" fill="#0F766E"/>
+  <text x="880" y="86" text-anchor="middle" font-size="13" font-weight="700" fill="#F9FAFB">Throttle servo</text>
+  <text x="880" y="104" text-anchor="middle" font-size="11" fill="#CCFBF1">signal · own 5 V supply</text>
+
+  <rect x="790" y="134" width="180" height="66" rx="10" fill="#9F1239"/>
+  <text x="880" y="156" text-anchor="middle" font-size="13" font-weight="700" fill="#F9FAFB">Brake signal</text>
+  <text x="880" y="173" text-anchor="middle" font-size="11" fill="#FFE4E6">12 V → divider → 3.3 V</text>
+  <text x="880" y="189" text-anchor="middle" font-size="11" fill="#FFE4E6">LOW = braking</text>
+
+  <rect x="790" y="212" width="180" height="96" rx="10" fill="#3730A3"/>
+  <text x="900" y="250" text-anchor="middle" font-size="13" font-weight="700" fill="#F9FAFB">Rotary encoder</text>
+  <text x="900" y="268" text-anchor="middle" font-size="11" fill="#E0E7FF">with push button</text>
+  <g font-size="11" font-weight="700" fill="#F9FAFB" text-anchor="start">
+    <circle cx="790" cy="232" r="5" fill="#F59E0B"/><text x="800" y="236">SW</text>
+    <circle cx="790" cy="258" r="5" fill="#F59E0B"/><text x="800" y="262">DT</text>
+    <circle cx="790" cy="284" r="5" fill="#F59E0B"/><text x="800" y="288">CLK</text>
+  </g>
+  <text x="880" y="330" text-anchor="middle" font-size="13" font-weight="700" fill="#111827">Cruise control</text>
+
+  <!-- Cruise wires -->
+  <g fill="none" stroke-width="3.5" stroke-linejoin="round">
+    <polyline points="625,90 785,90" stroke="#0EA5E9"/>
+    <polyline points="625,116 700,116 700,164 785,164" stroke="#E11D48"/>
+    <polyline points="625,194 720,194 720,232 785,232" stroke="#6366F1"/>
+    <polyline points="625,220 740,220 740,258 785,258" stroke="#14B8A6"/>
+    <polyline points="625,246 760,246 760,284 785,284" stroke="#84CC16"/>
+  </g>
 
   <!-- Wire labels -->
   <g font-size="11" fill="#374151">
-    <text x="540" y="124">3.3 V power</text>
-    <text x="540" y="154">ground</text>
-    <text x="540" y="184">SPI clock</text>
-    <text x="540" y="214">SPI data</text>
-    <text x="540" y="244">data / command</text>
-    <text x="540" y="274">chip select</text>
-    <text x="490" y="304">RST tied to 3.3 V</text>
+    <text x="660" y="84">servo signal</text>
+    <text x="636" y="110">brake</text>
   </g>
 
-  <text x="450" y="455" text-anchor="middle" font-size="12" fill="#6B7280">Schematic, not to scale. Use 3.3 V, not 5 V. Keep wires short (under ~10 cm); SPI runs at 20 MHz.</text>
+  <g font-size="12" fill="#6B7280" text-anchor="middle">
+    <text x="500" y="566">Schematic, not to scale. Display on 3.3 V (RST tied to 3V3); SPI at 20 MHz, keep display wires under ~10 cm.</text>
+    <text x="500" y="584">Servo on its own 5 V supply with GND shared with the ESP32. Encoder + and GND to 3V3 and GND.</text>
+  </g>
 </svg>

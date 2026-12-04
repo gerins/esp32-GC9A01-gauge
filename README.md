@@ -1,7 +1,8 @@
 # ESP32 GC9A01 Engine Gauge
 
-A round, watch-style engine gauge for older OBD2 cars. An ESP32 reads engine data from a
-Bluetooth ELM327 adapter and shows it on a 1.28" 240×240 GC9A01 display, drawn with LVGL 9.
+A round, watch-style engine gauge with built-in cruise control, for older OBD2 cars. An ESP32
+reads engine data from a Bluetooth ELM327 adapter and shows it on a 1.28" 240×240 GC9A01
+display, drawn with LVGL 9. The same ESP32 drives a throttle servo for cruise control.
 
 Built and tested for a **Hyundai Accent LC 1.5 SOHC petrol** (K-line OBD2), but any OBD2 car
 that works with an ELM327 app should work.
@@ -24,9 +25,14 @@ that works with an ELM327 app should work.
 - **Connection status**: Bluetooth icon is solid green when connected and pulses blue while connecting
 - **Smooth on a slow bus**: RPM is polled most often, and every value glides between readings like a needle
 - **Demo mode**: if the adapter isn't connected after 15 s, a realistic simulated drive plays
-  while it keeps retrying in the background (the Bluetooth icon keeps pulsing blue)
+  (including cruise control on the highway stretches) while it keeps retrying in the background
 - **Cruise control**: a servo holds the throttle, set with a rotary encoder; the brake releases
   it. While it holds the throttle, a green `CRUISE` pill shows right of the Bluetooth icon
+- **Startup sweep**: every gauge rises to full and back, like a car's instrument cluster
+- **Updates and settings over WiFi**: at startup the gauge briefly looks for your WiFi; if found,
+  a web page lets you upload new firmware, rotate the screen and change the arc and ring colours
+- **Self-recovery**: a watchdog restarts the ESP32 if anything freezes, with the throttle servo
+  back at idle; the Serial Monitor shows why it restarted
 
 ## Hardware
 
@@ -55,7 +61,6 @@ that works with an ELM327 app should work.
 The display uses the ESP32's second SPI bus (HSPI), keeping GPIO 18, 19, 21, 22 and 23 free for
 the cruise control (encoder, brake input and servo). GPIO 25, 32 and 33 are still free.
 
-> The wiring diagram above still shows the old pins (18, 23, 5, 2); the table is current.
 
 ## Software setup
 
@@ -95,11 +100,30 @@ bus, lower the SPI speed, and comment out TFT_eSPI's own fonts (`LOAD_GLCD` … 
 Copy `libraries/lvgl/lv_conf_template.h` to `libraries/lv_conf.h` (next to the `lvgl` folder) and set:
 
 ```cpp
-#if 1                                       // first line: enable the file
-#define LV_USE_STDLIB_MALLOC LV_STDLIB_CLIB  // use the ESP32 heap instead of a fixed 64 KB pool
-#define LV_USE_TFT_ESPI      1               // LVGL's TFT_eSPI display driver
-#define LV_USE_LOG           1               // optional: LVGL warnings on the Serial Monitor
+#if 1                                        // first line: enable the file
+#define LV_USE_STDLIB_MALLOC LV_STDLIB_CLIB   // use the ESP32 heap instead of a fixed 64 KB pool
+#define LV_USE_TFT_ESPI      1                // LVGL's TFT_eSPI display driver
+#define LV_USE_LOG           1                // errors on the Serial Monitor
+#define LV_LOG_LEVEL         LV_LOG_LEVEL_ERROR
+#define LV_USE_ASSERT_NULL   1
+#define LV_USE_ASSERT_MALLOC 1
+#define LV_ASSERT_HANDLER __builtin_trap();   // reboot with a logged reason instead of freezing
 ```
+
+**Trim LVGL so the sketch fits the 1.9 MB update slot.** The gauge only uses labels, arcs, lines
+and the flex layout. Set all of these to `0`:
+
+- Widgets: `LV_USE_ANIMIMG`, `ARCLABEL`, `BAR`, `BUTTON`, `BUTTONMATRIX`, `CALENDAR`, `CANVAS`,
+  `CHART`, `CHECKBOX`, `DROPDOWN`, `IMAGEBUTTON`, `KEYBOARD`, `LED`, `LIST`, `MENU`, `MSGBOX`,
+  `ROLLER`, `SCALE`, `SLIDER`, `SPAN`, `SPINBOX`, `SPINNER`, `SWITCH`, `TEXTAREA`, `TABLE`,
+  `TABVIEW`, `TILEVIEW`, `WIN`
+- Themes and layouts: `LV_USE_THEME_SIMPLE`, `LV_USE_THEME_MONO`, `LV_USE_GRID`
+- Colour formats: `LV_DRAW_SW_SUPPORT_RGB565_SWAPPED`, `RGB565A8`, `RGB888`, `XRGB8888`,
+  `ARGB8888_PREMULTIPLIED`, `L8`, `AL88`, `I1`
+- Other: `LV_USE_OBSERVER`, `LV_USE_TINY_TTF` (the fonts are pre-rendered bitmaps)
+
+Keep `LV_USE_ARC`, `LV_USE_LABEL`, `LV_USE_LINE`, `LV_USE_IMAGE`, `LV_USE_FLEX`,
+`LV_USE_THEME_DEFAULT`, `LV_FONT_MONTSERRAT_14` and the `RGB565`, `ARGB8888` and `A8` formats on.
 
 ### 4. Board settings
 
@@ -112,6 +136,9 @@ Copy `libraries/lvgl/lv_conf_template.h` to `libraries/lv_conf.h` (next to the `
 The default 1.3 MB app partition is too small for LVGL + Bluetooth + WiFi + the fonts. "Minimal
 SPIFFS" gives two 1.9 MB app slots, which updates over WiFi need. The "DOIT ESP32 DEVKIT V1"
 board profile has no partition option, so use "ESP32 Dev Module" (same chip).
+
+> The first build compiles all of LVGL and takes several minutes. Later builds only recompile
+> what changed. Changing `lv_conf.h`, the TFT_eSPI setup or any board setting triggers a full rebuild.
 
 ### 5. Secrets
 
@@ -160,9 +187,7 @@ Buttons:
   orange, yellow, blue rings).
 
 Settings are stored in the ESP32's flash, so they survive power-off and firmware updates.
-
-> The first build compiles all of LVGL and takes several minutes. Later builds only recompile
-> what changed. Changing `lv_conf.h` or any board setting triggers a full rebuild.
+Cruise control is locked to idle while the gauge is in update mode.
 
 ## Cruise control
 
@@ -225,8 +250,31 @@ sketch, so an idle position saved there carries over. Pins, travel limits and ti
 | `kEngineDisplacementL` | `1.495` | Engine size, for the fuel estimate |
 | `kVolumetricEfficiency` | `0.80` | Fuel estimate calibration (see below) |
 | `kShowKmPerLAboveKmh` | `5` | Below this speed the fuel line shows L/h instead of km/L |
+| `kStartupSweepMs` | `2000` | Length of the startup sweep (`0` = no sweep) |
+| `kWatchdogTimeoutMs` | `3000` | Restart if the screen loop or the cruise task stops this long |
+| `kUpdateWifiTimeoutMs` | `5000` | How long to look for the update WiFi at startup (`0` = never) |
+| `kCruiseEnabled` | `true` | `false` = servo, encoder and brake input are not used at all |
+| `kPinEncoderClk` … `kPinServo` | 18, 19, 21, 22, 23 | Cruise control pins |
+| `kServoMin` / `kServoMax` / `kServoIdleDefault` | `50` / `178` / `86` | Servo travel limits and the idle position until one is saved |
+| `kServoStepDegrees` | `2` | Throttle change per encoder click |
+| `kBrakeDebounceMs`, `kBrakeCooldownMs` | `250`, `800` | Brake must read pressed this long; repeat triggers ignored within the cooldown |
+| `kShortPressMaxMs`, `kSaveIdleHoldMs` | `500`, `2000` | Short press (release/resume) and hold-to-save-idle times |
+
+WiFi details for updates live in `secrets.h`; rotation and colours are set on the web page.
 
 ## How it works
+
+### Startup sequence
+
+1. **Watchdog on, throttle servo to idle**, before anything else.
+2. Saved settings (rotation, colours) are loaded and the display starts.
+3. **Startup sweep** (2 s), while the gauge **looks for the update WiFi** for 5 s (pulsing WiFi icon).
+4. WiFi found: **update mode** (web page). Not found: WiFi is switched off to free its RAM, the
+   icon changes to Bluetooth and the **OBD connection** starts in the background.
+5. No OBD answer for 15 s: **demo mode** until the adapter answers.
+
+At every start the Serial Monitor prints why the ESP32 last restarted (`power on`, `WATCHDOG`,
+`crash`, `BROWNOUT`…) and then reports free RAM every 5 s.
 
 ### Connecting to the car
 
@@ -309,8 +357,8 @@ src/
   vehicle_data.h         One snapshot of all values shown
   smoothing.h            Makes values glide between readings
   fuel.h                 Fuel consumption estimate (speed-density)
-  theme.h/.cpp           Arc and ring colours: defaults + saving to flash
-  update_mode.h/.cpp     Startup WiFi check, web page (colours + firmware upload)
+  theme.h/.cpp           Arc and ring colours + screen rotation: defaults, saving to flash
+  update_mode.h/.cpp     Startup WiFi check, web page (rotation, colours, firmware upload)
   cruise.h/.cpp          Cruise control: servo, encoder, button, brake (own 1 ms task)
   demo_data.h/.cpp       Simulated drive (5-speed manual, 1.5 L petrol)
   obd/elm327.h/.cpp      ELM327 commands and reply parsing
@@ -332,9 +380,15 @@ docs/                    Images used in this README
 | Connected (green) but values stay at 0 | Set `kObdExpectSingleReply = false` |
 | Values move but the Bluetooth icon pulses blue | Demo mode: no connection for 15 s. Real data takes over as soon as the adapter answers |
 | Colours look blue in photos | Usually the phone camera on a dark screen; check in person |
+| Screen black after a TFT_eSPI library update | The update reset `Setup200_GC9A01.h`: set the pins, `USE_HSPI_PORT` and 20 MHz again (see setup step 2) |
+| Serial Monitor says `Last reset: BROWNOUT` | The supply voltage dipped, e.g. while cranking the engine: use a better 5 V supply |
+| Serial Monitor says `Last reset: WATCHDOG` | Something froze for 3 s and the gauge restarted itself; send the log lines before the restart |
+| Encoder turns the throttle the wrong way | Swap the encoder's CLK and DT wires (or the pin numbers in `config.h`) |
+| Servo hits its end stop or doesn't close fully | Adjust `kServoMin` / `kServoMax`, then save a new idle with a 2 s hold |
 
 ## Credits
 
 - [LVGL](https://lvgl.io) graphics library
 - [TFT_eSPI](https://github.com/Bodmer/TFT_eSPI) display driver
+- [ESP32Servo](https://github.com/madhephaestus/ESP32Servo) servo library
 - Montserrat font by Julieta Ulanovsky, SIL Open Font License 1.1
