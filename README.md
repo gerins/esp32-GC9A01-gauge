@@ -26,7 +26,7 @@ that works with an ELM327 app should work.
 - **Demo mode**: if the adapter isn't connected after 15 s, a realistic simulated drive plays
   while it keeps retrying in the background (the Bluetooth icon keeps pulsing blue)
 - **Cruise control**: a servo holds the throttle, set with a rotary encoder; the brake releases
-  it. The gauge shows `CRUISE 35%` while it holds the throttle
+  it. While it holds the throttle, a green `CRUISE` pill shows right of the Bluetooth icon
 
 ## Hardware
 
@@ -181,11 +181,14 @@ Controls:
 
 | Action | What happens | Gauge shows |
 |---|---|---|
-| Rotate the encoder | Throttle moves 2° per click | `CRUISE 35%` while away from idle |
-| **Short press** while cruise holds the throttle | Remembers the position and releases to idle | indicator disappears |
-| **Short press** again | Resumes the remembered position | `CRUISE 35%` |
-| **Hold 2 s** | Saves the current position as the new idle | `✓ IDLE SAVED` for 2 s |
-| **Brake** (held 250 ms) | Remembers the position and releases to idle; a short press resumes | indicator disappears |
+| Rotate the encoder | Throttle moves 2° per click | green `CRUISE` pill while away from idle |
+| **Short press** while cruise holds the throttle | Remembers the position and releases to idle | pill disappears |
+| **Short press** again | Resumes the remembered position | `CRUISE` pill |
+| **Hold 2 s** | Saves the current position as the new idle | blue `✓ IDLE SAVED` pill for 2 s |
+| **Brake** (held 250 ms) | Remembers the position and releases to idle; a short press resumes | pill disappears |
+
+While a trouble code is shown in place of "RPM", the cruise pill is hidden to keep the row short;
+cruise itself keeps working.
 
 Safety measures in the code:
 

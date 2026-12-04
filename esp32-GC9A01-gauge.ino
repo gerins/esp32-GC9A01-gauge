@@ -193,9 +193,15 @@ void loop() {
         lastFrameMs = now;
 
         dashboard::showWifiSearch(update_mode::isChecking());  // WiFi icon for the first seconds, then Bluetooth
-        dashboard::showCruise(cruise::status());
 
         VehicleData reading = currentReading(now);
+
+        // Cruise indicator: the real cruise control always wins. Only when it is idle and the
+        // demo is running does the demo's simulated cruise show (display only, servo untouched).
+        cruise::Status cruiseStatus = cruise::status();
+        if (reading.isDemo && !cruiseStatus.engaged && !cruiseStatus.idleJustSaved) cruiseStatus = makeDemoCruiseStatus();
+        dashboard::showCruise(cruiseStatus);
+
         reading.fuelRateLph = estimateFuelRateLph(reading);
         const VehicleData smoothed = smoother.update(reading, elapsed);  // Keeps running during the sweep
 

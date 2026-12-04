@@ -28,19 +28,20 @@ struct Step {
     float targetKmh;   // Speed to reach (Accelerate/Brake) or hold (Cruise)
     float seconds;     // How long to stay (Idle/Cruise)
     float throttle;    // Pedal % while accelerating
+    bool cruiseControl;  // Cruise: driver switches on cruise control after a couple of seconds
 };
 
 constexpr Step kScript[] = {
-    {Phase::Idle, 0, 6, 0},          // Waiting at a traffic light
-    {Phase::Accelerate, 50, 0, 45},  // Pull away through 1st-3rd
-    {Phase::Cruise, 50, 8, 0},       // City cruising
-    {Phase::Accelerate, 85, 0, 65},  // Merge onto a faster road
-    {Phase::Cruise, 85, 10, 0},
-    {Phase::Brake, 40, 0, 0},        // Engine braking for traffic
-    {Phase::Cruise, 40, 6, 0},
-    {Phase::Accelerate, 70, 0, 80},  // Overtake, revving higher
-    {Phase::Cruise, 70, 6, 0},
-    {Phase::Brake, 0, 0, 0},         // Slow down and stop
+    {Phase::Idle, 0, 6, 0, false},          // Waiting at a traffic light
+    {Phase::Accelerate, 50, 0, 45, false},  // Pull away through 1st-3rd
+    {Phase::Cruise, 50, 8, 0, false},       // City cruising
+    {Phase::Accelerate, 85, 0, 65, false},  // Merge onto a faster road
+    {Phase::Cruise, 85, 14, 0, true},       // Highway: cruise control on, until braking
+    {Phase::Brake, 40, 0, 0, false},        // Brake for traffic (switches cruise off)
+    {Phase::Cruise, 40, 6, 0, false},
+    {Phase::Accelerate, 70, 0, 80, false},  // Overtake, revving higher
+    {Phase::Cruise, 70, 10, 0, true},       // Cruise control on again
+    {Phase::Brake, 0, 0, 0, false},         // Slow down and stop
 };
 constexpr int kScriptLength = sizeof(kScript) / sizeof(kScript[0]);
 
@@ -59,6 +60,8 @@ struct State {
     float coolant = 70;  // Starts part-warm, reaches ~90 C within about a minute
     float intakeAir = 36;
     float time = 0;
+    bool cruiseOn = false;      // Simulated cruise control holding the throttle
+    float cruiseThrottle = 0;   // Throttle % it holds
     uint32_t noiseSeed = 12345;
 };
 
@@ -84,6 +87,7 @@ int gearFor(float speed, float minRpm) {
 void nextStep() {
     s.step = (s.step + 1) % kScriptLength;
     s.stepTime = 0;
+    s.cruiseOn = false;  // Leaving a cruise step = braking or accelerating: cruise switches off
     s.shiftRpm = 4000 + 900 * (noise() + 1) / 2;  // Each pull shifts at a slightly different rpm
 }
 
@@ -114,9 +118,19 @@ void simulate(float dt) {
             break;
 
         case Phase::Cruise:
-            s.speed = approach(s.speed, step.targetKmh + 1.5f * noise(), 2, dt);
             s.gear = gearFor(s.speed, 1900);
-            throttleTarget = 8 + s.speed * 0.16f + 2 * noise();  // Just enough to hold speed
+            if (step.cruiseControl && !s.cruiseOn && s.stepTime >= 2) {
+                s.cruiseOn = true;  // Driver sets cruise once the speed has settled
+                s.cruiseThrottle = 8 + step.targetKmh * 0.16f;
+            }
+            if (s.cruiseOn) {
+                // Cruise holds the throttle still; speed only drifts slightly (gentle slopes)
+                s.speed = approach(s.speed, step.targetKmh + 0.4f * noise(), 3, dt);
+                throttleTarget = s.cruiseThrottle;
+            } else {
+                s.speed = approach(s.speed, step.targetKmh + 1.5f * noise(), 2, dt);
+                throttleTarget = 8 + s.speed * 0.16f + 2 * noise();  // Just enough to hold speed
+            }
             if (s.stepTime >= step.seconds) nextStep();
             break;
 
@@ -188,4 +202,11 @@ VehicleData makeDemoData(uint32_t nowMs) {
     d.intakeAirTemp = s.intakeAir;
     d.batteryVoltage = (idling ? 13.9f : 14.2f) + 0.04f * noise();  // Alternator charging
     return d;
+}
+
+cruise::Status makeDemoCruiseStatus() {
+    cruise::Status status;
+    status.engaged = s.cruiseOn;
+    status.percent = static_cast<int>(lroundf(s.cruiseThrottle));
+    return status;
 }

@@ -23,8 +23,10 @@ constexpr uint32_t kConnected = 0x4ADE80;     // Link icon: OBD adapter answerin
 constexpr uint32_t kConnecting = 0x3B82F6;    // Link icon: trying to connect (pulsing)
 constexpr uint32_t kDisconnected = 0x4B5563;  // Link icon: not using the adapter (solid)
 constexpr uint32_t kWarning = 0xF87171;       // Trouble code, RPM past redline
-constexpr uint32_t kCruiseColor = 0x4ADE80;   // "CRUISE 35%" while cruise holds the throttle
-constexpr uint32_t kIdleSavedColor = 0x60A5FA;  // "IDLE SAVED" notice
+constexpr uint32_t kCruiseColor = 0x4ADE80;     // Cruise pill "CRUISE": text...
+constexpr uint32_t kCruiseBg = 0x16331F;        // ...and background
+constexpr uint32_t kIdleSavedColor = 0x60A5FA;  // "IDLE SAVED" pill: text...
+constexpr uint32_t kIdleSavedBg = 0x172554;     // ...and background
 // Arc and ring colours are user settings: see theme.h (defaults) and applyColors().
 
 /************************************************************************************
@@ -75,7 +77,7 @@ lv_obj_t *rings[3];
 
 lv_obj_t *loadLabel, *timingLabel;
 lv_obj_t *linkIcon;  // Bluetooth or WiFi symbol, matching the OBD adapter type
-lv_obj_t *cruiseLabel;  // "CRUISE 35%" while cruise holds the throttle, "IDLE SAVED" briefly after saving
+lv_obj_t *cruisePill, *cruiseLabel;  // Pill "CRUISE" while cruise holds the throttle, "IDLE SAVED" briefly after saving
 lv_obj_t *rpmLabel, *rpmCaption;  // Caption shows "RPM", or the trouble code when the check engine light is on
 lv_obj_t *coolantValue, *intakeAirValue;
 lv_obj_t *voltStat, *mapStat, *throttleStat;
@@ -255,8 +257,11 @@ void showConnection(bool connected, bool connecting) {
     }
 }
 
+bool faultShown = false;  // A trouble code is in the caption row: the cruise pill stays hidden
+
 // No fault: grey "RPM". Check engine light on: red warning icon + first code, e.g. "P0301 +1".
 void showFault(uint8_t faultCount, const char *faultCode) {
+    faultShown = faultCount > 0;
     char text[24];
     if (faultCount == 0) {
         snprintf(text, sizeof(text), "RPM");
@@ -274,11 +279,12 @@ void showFault(uint8_t faultCount, const char *faultCode) {
 }
 
 void showRpm(int32_t rpm) {
-    static int8_t shownRedline = -1;
-    const bool overRedline = rpm >= config::kRpmRedline;
-    if (shownRedline != overRedline) {
-        shownRedline = overRedline;
-        lv_obj_set_style_text_color(rpmLabel, lv_color_hex(overRedline ? kWarning : kTextPrimary), LV_PART_MAIN);
+    // Red past the redline.
+    static int8_t shownRed = -1;
+    const bool red = rpm >= config::kRpmRedline;
+    if (shownRed != red) {
+        shownRed = red;
+        lv_obj_set_style_text_color(rpmLabel, lv_color_hex(red ? kWarning : kTextPrimary), LV_PART_MAIN);
     }
 
     // Round to the nearest step (e.g. 50) so the last digits don't flicker.
@@ -327,9 +333,19 @@ void create(lv_obj_t *screen) {
     lv_obj_set_clickable(captionRow, false);
     placeAt(captionRow, kCenter, kRpmCaptionY);
     rpmCaption = makeLabel(captionRow, smallFont, kTextSecondary, "RPM");
-    cruiseLabel = makeLabel(captionRow, arcLabelFont, kCruiseColor, "");
-    lv_obj_set_hidden(cruiseLabel, true);
     linkIcon = makeLabel(captionRow, smallFont, kDisconnected, OBD_USE_BLUETOOTH ? LV_SYMBOL_BLUETOOTH : LV_SYMBOL_WIFI);
+    // Cruise pill sits right of the link icon: "CRUISE" while cruise holds the throttle.
+    cruisePill = lv_obj_create(captionRow);
+    lv_obj_remove_style_all(cruisePill);
+    lv_obj_set_size(cruisePill, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+    lv_obj_set_style_bg_color(cruisePill, lv_color_hex(kCruiseBg), LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(cruisePill, LV_OPA_COVER, LV_PART_MAIN);
+    lv_obj_set_style_radius(cruisePill, LV_RADIUS_CIRCLE, LV_PART_MAIN);
+    lv_obj_set_style_pad_hor(cruisePill, 7, LV_PART_MAIN);
+    lv_obj_set_style_pad_ver(cruisePill, 1, LV_PART_MAIN);
+    lv_obj_set_clickable(cruisePill, false);
+    cruiseLabel = makeLabel(cruisePill, arcLabelFont, kCruiseColor, "");
+    lv_obj_set_hidden(cruisePill, true);
 
     // Side columns
     coolantValue = makeSideColumn(screen, kLeftColumnX, "ENG", &coolantCaption, "\xC2\xB0" "C");
@@ -371,23 +387,26 @@ void applyColors(const GaugeColors &c) {
 
 void showCruise(const cruise::Status &s) {
     char text[24];
-    uint32_t color = kCruiseColor;
+    uint32_t color = kCruiseColor, background = kCruiseBg;
     if (s.idleJustSaved) {
         snprintf(text, sizeof(text), LV_SYMBOL_OK " IDLE SAVED");
         color = kIdleSavedColor;
+        background = kIdleSavedBg;
     } else if (s.engaged) {
-        snprintf(text, sizeof(text), "CRUISE %d%%", s.percent);
+        snprintf(text, sizeof(text), "CRUISE");  // Throttle position is already on the throttle ring
     } else {
         text[0] = '\0';
     }
 
-    const bool visible = text[0] != '\0';
-    lv_obj_set_hidden(cruiseLabel, !visible);
+    // Hidden while a trouble code is shown, so the caption row doesn't grow into the side columns.
+    const bool visible = text[0] != '\0' && !faultShown;
+    lv_obj_set_hidden(cruisePill, !visible);
     if (!visible) return;
     static uint32_t shownColor = 0;
     if (color != shownColor) {
         shownColor = color;
         lv_obj_set_style_text_color(cruiseLabel, lv_color_hex(color), LV_PART_MAIN);
+        lv_obj_set_style_bg_color(cruisePill, lv_color_hex(background), LV_PART_MAIN);
     }
     setTextIfChanged(cruiseLabel, text);
 }

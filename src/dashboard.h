@@ -14,8 +14,8 @@
 //   Right edge arc ...... intake air temperature
 //   Side columns ........ coolant (left) and intake air (right) values with a °C chip
 //   Centre .............. big RPM (red past the redline); below it "RPM" (or the trouble code
-//                         when the check engine light is on), "CRUISE 35%" / "IDLE SAVED" when
-//                         relevant, and the Bluetooth/WiFi icon (green = OBD adapter connected)
+//                         when the check engine light is on), the Bluetooth/WiFi icon (green = OBD adapter
+//                         connected), then a "CRUISE" / "IDLE SAVED" pill when relevant
 //   Concentric rings .... MAP (outer), throttle, battery voltage (inner), with values beside
 namespace dashboard {
 
@@ -28,8 +28,9 @@ void show(const VehicleData &data);
 // false: it shows the OBD adapter's symbol (Bluetooth or WiFi, per config.h).
 void showWifiSearch(bool searching);
 
-// Cruise indicator next to "RPM": "CRUISE 35%" while cruise holds the throttle,
-// "IDLE SAVED" for a moment after saving a new idle position, hidden otherwise.
+// Cruise pill right of the link icon: green "CRUISE" while cruise holds the throttle,
+// "IDLE SAVED" for a moment after saving a new idle position, hidden otherwise and while a
+// trouble code is shown.
 void showCruise(const cruise::Status &status);
 
 // Recolours the arcs, rings, ENG/AIR captions and ring bullets (e.g. after changing them on the web page).
