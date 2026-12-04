@@ -99,12 +99,39 @@ Copy `libraries/lvgl/lv_conf_template.h` to `libraries/lv_conf.h` (next to the `
 | Setting (Tools menu) | Value |
 |---|---|
 | Board | **ESP32 Dev Module** |
-| Partition Scheme | **Huge APP (3MB No OTA/1MB SPIFFS)** |
+| Partition Scheme | **Minimal SPIFFS (1.9MB APP with OTA/190KB SPIFFS)** |
 | Port | The ESP32's COM port |
 
-The default 1.3 MB app partition is too small for LVGL + Bluetooth + the bitmap fonts (the
-sketch is about 1.4 MB). The "DOIT ESP32 DEVKIT V1" board profile has no partition option, so
-use "ESP32 Dev Module" (same chip).
+The default 1.3 MB app partition is too small for LVGL + Bluetooth + WiFi + the fonts. "Minimal
+SPIFFS" gives two 1.9 MB app slots, which updates over WiFi need. The "DOIT ESP32 DEVKIT V1"
+board profile has no partition option, so use "ESP32 Dev Module" (same chip).
+
+### 5. Secrets
+
+Copy `secrets.example.h` to `secrets.h` (git-ignored) and set the WiFi used for firmware
+updates.
+
+## Updating without a cable
+
+At every start the gauge looks for the WiFi in `secrets.h` (home WiFi or a phone hotspot) for
+5 seconds, with the WiFi icon pulsing next to "RPM":
+
+- **Found:** the screen switches to **UPDATE MODE** and shows an address such as
+  `http://192.168.1.50` (also `http://gauge.local`). Bluetooth is not started.
+- **Not found:** WiFi is switched off, the icon changes to Bluetooth and the gauge starts normally.
+
+To update:
+
+1. In Arduino IDE: **Sketch → Export Compiled Binary**.
+2. Open the address on a phone or laptop on the same WiFi. There is no login: anyone on that
+   WiFi can update the gauge, so only use a network you trust (your home WiFi or your own hotspot).
+3. Choose `esp32-GC9A01-gauge.ino.bin` from the sketch's `build` folder (not the
+   `.bootloader`, `.partitions` or `.merged` files) and press **Upload**.
+4. The progress shows on the page and on the gauge; it restarts with the new firmware when done.
+
+The new firmware goes into the second app slot, so a failed or interrupted upload leaves the old
+version running. The **first** upload after switching to the OTA partition scheme must be done
+by cable. To leave update mode without updating, turn the WiFi off and restart the gauge.
 
 > The first build compiles all of LVGL and takes several minutes. Later builds only recompile
 > what changed. Changing `lv_conf.h` or any board setting triggers a full rebuild.
@@ -224,7 +251,8 @@ docs/                    Images used in this README
 |---|---|
 | Screen freezes | Check the Serial Monitor: the `RAM:` lines show free memory, and an LVGL error now reboots with a reason instead of freezing |
 | Screen shows sparkles / "glitter" | Lower `SPI_FREQUENCY` in `Setup200_GC9A01.h` (20 MHz, or 10 MHz), shorten wires, tie RST to 3V3 |
-| `Sketch too big` / `text section exceeds available space` | Board **ESP32 Dev Module** + Partition Scheme **Huge APP** |
+| `Sketch too big` / `text section exceeds available space` | Board **ESP32 Dev Module** + Partition Scheme **Minimal SPIFFS (1.9MB APP with OTA)** |
+| Update page says "No OTA partition" | The board was flashed with a partition scheme without OTA: select Minimal SPIFFS and upload once by cable |
 | Bluetooth icon keeps pulsing blue | Ignition on? Phone disconnected from the adapter? Name and PIN in `config.h` correct? Open the Serial Monitor (115200 baud) and read the `OBD:` lines |
 | Connected (green) but values stay at 0 | Set `kObdExpectSingleReply = false` |
 | Values move but the Bluetooth icon pulses blue | Demo mode: no connection for 15 s. Real data takes over as soon as the adapter answers |

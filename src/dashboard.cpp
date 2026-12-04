@@ -346,6 +346,11 @@ void create(lv_obj_t *screen) {
     show(VehicleData{});
 }
 
+void showWifiSearch(bool searching) {
+    const char *symbol = (searching || !OBD_USE_BLUETOOTH) ? LV_SYMBOL_WIFI : LV_SYMBOL_BLUETOOTH;
+    if (strcmp(lv_label_get_text(linkIcon), symbol) != 0) lv_label_set_text(linkIcon, symbol);
+}
+
 void show(const VehicleData &d) {
     char text[24];
 

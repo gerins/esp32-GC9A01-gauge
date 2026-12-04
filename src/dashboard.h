@@ -21,4 +21,8 @@ void create(lv_obj_t *screen);
 // Redraws only the parts whose shown value changed.
 void show(const VehicleData &data);
 
+// true: the link icon shows the WiFi symbol (looking for the update WiFi at startup).
+// false: it shows the OBD adapter's symbol (Bluetooth or WiFi, per config.h).
+void showWifiSearch(bool searching);
+
 }  // namespace dashboard

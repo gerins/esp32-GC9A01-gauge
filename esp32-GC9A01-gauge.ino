@@ -7,7 +7,9 @@
  *  when config::kDemoMode is true.
  *
  *  Setup:
- *    - Board: "ESP32 Dev Module", Partition Scheme: "Huge APP (3MB No OTA/1MB SPIFFS)".
+ *    - Board: "ESP32 Dev Module", Partition Scheme: "Minimal SPIFFS (1.9MB APP with OTA/190KB SPIFFS)"
+ *      (two app slots, needed for updates over WiFi).
+ *    - Copy secrets.example.h to secrets.h: WiFi used for updates.
  *    - OBD adapter type and network/Bluetooth name: config.h
  *    - Display pins and SPI speed: libraries/TFT_eSPI/User_Setups/Setup200_GC9A01.h
  *    - LVGL options: libraries/lv_conf.h (needs LV_USE_TFT_ESPI 1)
@@ -22,6 +24,13 @@
 #include "src/fuel.h"
 #include "src/obd/obd_reader.h"
 #include "src/smoothing.h"
+#include "src/update_mode.h"
+
+#if __has_include("secrets.h")
+#include "secrets.h"
+#else
+#error "secrets.h not found: copy secrets.example.h to secrets.h and fill in your details"
+#endif
 
 #if !LV_USE_TFT_ESPI
 #error "Set LV_USE_TFT_ESPI to 1 in lv_conf.h"
@@ -96,7 +105,9 @@ void setup() {
     dashboard::create(lv_screen_active());
     lv_refr_now(nullptr);  // Draw immediately instead of showing random pixels
 
-    if (!config::kDemoMode) obd::begin();  // Starts the background OBD task
+    // Look for the update WiFi first. Bluetooth/OBD starts in loop() once that check is over,
+    // because WiFi and Bluetooth together don't fit in RAM.
+    update_mode::begin(WIFI_SSID, WIFI_PASSWORD);
     startWatchdog();
 }
 
@@ -153,10 +164,26 @@ void loop() {
 
     esp_task_wdt_reset();  // "Still alive" for the watchdog; if loop() ever stops getting here, the ESP32 reboots
 
+    // Startup WiFi check for firmware updates. In update mode the update screen replaces the
+    // dashboard; otherwise Bluetooth/OBD starts as soon as the check is over and WiFi is off.
+    update_mode::loop();
+    static bool obdStarted = false;
+    if (!obdStarted && update_mode::isDone()) {
+        obdStarted = true;
+        if (!config::kDemoMode) obd::begin();
+    }
+    if (update_mode::isActive()) {
+        lv_timer_handler();
+        delay(config::kLoopDelayMs);
+        return;
+    }
+
     const uint32_t now = millis();
     if (now - lastFrameMs >= kFrameMs) {
         const float elapsed = static_cast<float>(now - lastFrameMs);
         lastFrameMs = now;
+
+        dashboard::showWifiSearch(update_mode::isChecking());  // WiFi icon for the first seconds, then Bluetooth
 
         VehicleData reading = currentReading(now);
         reading.fuelRateLph = estimateFuelRateLph(reading);
