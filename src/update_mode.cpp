@@ -1,7 +1,6 @@
 #include "update_mode.h"
 
 #include <Arduino.h>
-#include <ESPmDNS.h>
 #include <Update.h>
 #include <WebServer.h>
 #include <WiFi.h>
@@ -9,7 +8,9 @@
 #include <lvgl.h>
 
 #include "../config.h"
+#include "dashboard.h"
 #include "fonts/fonts.h"
+#include "theme.h"
 
 namespace update_mode {
 namespace {
@@ -17,10 +18,13 @@ namespace {
 enum class State { Checking, Active, Done };
 State state = State::Done;
 uint32_t checkStartMs = 0;
+uint32_t leaveAtMs = 0;  // When set: leave update mode at this time (after "Save & show gauge")
 
 WebServer server(80);
 bool uploadAllowed = false;
 lv_obj_t *statusLabel = nullptr;
+lv_obj_t *updateScreen = nullptr;
+lv_obj_t *dashboardScreen = nullptr;  // Shown again when leaving update mode
 
 /************************************************************************************
  *            Update screen (replaces the dashboard while in update mode)
@@ -36,7 +40,9 @@ lv_obj_t *makeText(lv_obj_t *parent, const lv_font_t *font, uint32_t color, cons
 }
 
 void showUpdateScreen(const char *address) {
+    dashboardScreen = lv_screen_active();
     lv_obj_t *screen = lv_obj_create(nullptr);
+    updateScreen = screen;
     lv_obj_set_style_bg_color(screen, lv_color_hex(0x0B0C10), LV_PART_MAIN);
     lv_obj_set_style_bg_opa(screen, LV_OPA_COVER, LV_PART_MAIN);
     lv_obj_set_scrollbar_mode(screen, LV_SCROLLBAR_MODE_OFF);
@@ -45,10 +51,7 @@ void showUpdateScreen(const char *address) {
     makeText(screen, &font_bold_16, 0xF2F2F2, "UPDATE MODE", -40);
     makeText(screen, &font_bold_11, 0x9CA3AF, "Open in a browser:", -14);
     makeText(screen, &font_bold_15, 0x60A5FA, address, 6);
-    char alternative[48];
-    snprintf(alternative, sizeof(alternative), "or http://%s.local", config::kUpdateHostname);
-    makeText(screen, &font_bold_11, 0x9CA3AF, alternative, 26);
-    statusLabel = makeText(screen, &font_bold_14, 0xF2F2F2, "Waiting for upload", 56);
+    statusLabel = makeText(screen, &font_bold_14, 0xF2F2F2, "Waiting for upload", 46);
 
     lv_screen_load(screen);
 }
@@ -60,27 +63,49 @@ void setStatus(const char *text, uint32_t color) {
 }
 
 /************************************************************************************
- *            Web page
+ *            Web page: colours + firmware update
  ************************************************************************************/
-const char kPage[] = R"HTML(<!DOCTYPE html>
+const char kPageTop[] = R"HTML(<!DOCTYPE html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Gauge update</title>
+<title>Engine gauge</title>
 <style>
-body{font-family:system-ui,sans-serif;max-width:420px;margin:40px auto;padding:0 16px;background:#0b0c10;color:#f2f2f2}
-h1{font-size:20px}p{color:#9ca3af;line-height:1.5}
-input,button{width:100%;margin:8px 0;padding:12px;font-size:16px;border-radius:8px;border:1px solid #2a2d33;background:#1f2329;color:#f2f2f2}
-button{background:#3b82f6;border:0;font-weight:600}
-progress{width:100%;height:14px}#msg{font-weight:600}
+body{font-family:system-ui,sans-serif;max-width:420px;margin:32px auto;padding:0 16px;background:#0b0c10;color:#f2f2f2}
+h1{font-size:20px}h2{font-size:16px;margin-top:32px}p{color:#9ca3af;line-height:1.5}
+input[type=file],button{width:100%;margin:6px 0;padding:12px;font-size:16px;border-radius:8px;border:1px solid #2a2d33;background:#1f2329;color:#f2f2f2}
+button{background:#3b82f6;border:0;font-weight:600}button.quiet{background:#1f2329;border:1px solid #2a2d33}
+label{display:flex;align-items:center;gap:12px;margin:8px 0}
+input[type=color]{width:52px;height:36px;padding:0;border:1px solid #2a2d33;border-radius:8px;background:none}
+progress{width:100%;height:14px}.msg{font-weight:600;color:#f2f2f2}
 </style></head><body>
-<h1>Engine gauge firmware update</h1>
+<h1>Engine gauge</h1>
+<h2>Colours</h2>
+<form id="colors">
+)HTML";
+
+const char kPageBottom[] = R"HTML(</form>
+<button onclick="saveColors('exit')">Save &amp; show gauge</button>
+<button class="quiet" onclick="saveColors('save')">Save only</button>
+<button class="quiet" onclick="saveColors('reset')">Reset to defaults</button>
+<p class="msg" id="cmsg"></p>
+<p>"Save &amp; show gauge" switches the gauge back to the dashboard with the new colours.
+This page stops working then; restart the gauge to return to update mode.</p>
+
+<h2>Firmware update</h2>
 <p>In Arduino IDE: <b>Sketch &rarr; Export Compiled Binary</b>, then pick the
 <code>esp32-GC9A01-gauge.ino.bin</code> file from the sketch's <code>build</code> folder
 (not the <code>.bootloader.bin</code>, <code>.partitions.bin</code> or <code>.merged.bin</code>).</p>
 <input type="file" id="file" accept=".bin">
 <button onclick="upload()">Upload</button>
 <progress id="bar" value="0" max="100"></progress>
-<p id="msg"></p>
+<p class="msg" id="msg"></p>
 <script>
+function saveColors(action){
+  var d=new URLSearchParams(new FormData(document.getElementById('colors')));d.append('action',action);
+  var m=document.getElementById('cmsg');m.textContent='Saving...';
+  fetch('/colors',{method:'POST',body:d}).then(function(r){return r.text();}).then(function(t){
+    m.textContent=t;if(action=='reset')setTimeout(function(){location.reload();},800);
+  }).catch(function(){m.textContent='Could not reach the gauge.';});
+}
 function upload(){
   var f=document.getElementById('file').files[0],msg=document.getElementById('msg');
   if(!f){msg.textContent='Choose a .bin file first.';return;}
@@ -92,6 +117,71 @@ function upload(){
   msg.textContent='Uploading... keep this page open.';x.send(d);
 }
 </script></body></html>)HTML";
+
+// Builds the page with one colour picker per setting, pre-filled with the current colour.
+void sendPage() {
+    String page;
+    page.reserve(sizeof(kPageTop) + sizeof(kPageBottom) + theme::kEntryCount * 120);
+    page += kPageTop;
+    const GaugeColors &colors = theme::current();
+    for (int i = 0; i < theme::kEntryCount; i++) {
+        const theme::Entry &e = theme::kEntries[i];
+        char row[160];
+        snprintf(row, sizeof(row), "<label><input type=\"color\" name=\"%s\" value=\"#%06lX\">%s</label>\n", e.key,
+                 static_cast<unsigned long>(colors.*e.field & 0xFFFFFF), e.label);
+        page += row;
+    }
+    page += kPageBottom;
+    server.sendHeader("Connection", "close");
+    server.send(200, "text/html", page);
+}
+
+// Only accept changes sent from this page itself, so another website open in your browser
+// can't change the gauge (there is no login).
+bool fromOwnPage() { return server.header("Origin") == String("http://") + server.header("Host"); }
+
+void saveColors() {
+    server.sendHeader("Connection", "close");
+    if (!fromOwnPage()) {
+        server.send(403, "text/plain", "Refused: use the gauge's own page.");
+        return;
+    }
+    const String action = server.arg("action");
+    if (action == "reset") {
+        theme::resetToDefaults();
+        server.send(200, "text/plain", "Default colours restored.");
+        return;
+    }
+
+    GaugeColors colors = theme::current();
+    for (int i = 0; i < theme::kEntryCount; i++) {
+        const theme::Entry &e = theme::kEntries[i];
+        const String value = server.arg(e.key);  // "#rrggbb"
+        if (value.length() == 7 && value[0] == '#') colors.*e.field = strtoul(value.c_str() + 1, nullptr, 16);
+    }
+    theme::save(colors);
+
+    if (action == "exit") {
+        server.send(200, "text/plain", "Saved. The gauge is switching back to the dashboard.");
+        leaveAtMs = millis() + 500;  // Give the reply time to reach the browser first
+    } else {
+        server.send(200, "text/plain", "Saved. They show on the gauge after \"Save & show gauge\" or a restart.");
+    }
+}
+
+// Back to the normal gauge: WiFi off (frees RAM for Bluetooth), dashboard with the new colours.
+void leaveUpdateMode() {
+    Serial.println("Update: leaving update mode");
+    server.stop();
+    WiFi.disconnect(true);
+    WiFi.mode(WIFI_OFF);
+    dashboard::applyColors(theme::current());
+    if (dashboardScreen != nullptr) lv_screen_load(dashboardScreen);
+    if (updateScreen != nullptr) lv_obj_delete(updateScreen);
+    updateScreen = nullptr;
+    statusLabel = nullptr;
+    state = State::Done;
+}
 
 // Called once the whole upload has been received.
 void finishUpload() {
@@ -121,8 +211,7 @@ void receiveUpload() {
     if (upload.status == UPLOAD_FILE_START) {
         // No login: anyone on the same WiFi can update. Uploads are still only accepted from this
         // page itself, so another website open in your browser can't push firmware to the gauge.
-        const String expectedOrigin = String("http://") + server.header("Host");
-        uploadAllowed = server.header("Origin") == expectedOrigin;
+        uploadAllowed = fromOwnPage();
         if (!uploadAllowed) return;
         Serial.printf("Update: receiving %s\n", upload.filename.c_str());
         setStatus("Receiving...", 0x60A5FA);
@@ -159,14 +248,10 @@ void receiveUpload() {
 void startServer() {
     static const char *kHeaders[] = {"Origin", "Host"};
     server.collectHeaders(kHeaders, 2);
-    server.on("/", HTTP_GET, []() {
-        server.sendHeader("Connection", "close");
-        server.send(200, "text/html", kPage);
-    });
+    server.on("/", HTTP_GET, sendPage);
+    server.on("/colors", HTTP_POST, saveColors);
     server.on("/update", HTTP_POST, finishUpload, receiveUpload);
     server.begin();
-
-    if (MDNS.begin(config::kUpdateHostname)) MDNS.addService("http", "tcp", 80);
 }
 
 }  // namespace
@@ -188,7 +273,7 @@ void loop() {
         case State::Checking:
             if (WiFi.status() == WL_CONNECTED) {
                 const String address = "http://" + WiFi.localIP().toString();
-                Serial.printf("Update: WiFi connected. Open %s (or http://%s.local) to upload firmware\n", address.c_str(), config::kUpdateHostname);
+                Serial.printf("Update: WiFi connected. Open %s to change colours or upload firmware\n", address.c_str());
                 startServer();
                 showUpdateScreen(address.c_str());
                 state = State::Active;
@@ -201,6 +286,7 @@ void loop() {
             break;
         case State::Active:
             server.handleClient();
+            if (leaveAtMs != 0 && millis() >= leaveAtMs) leaveUpdateMode();
             break;
         case State::Done:
             break;

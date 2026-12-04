@@ -6,6 +6,7 @@
 
 #include "../config.h"
 #include "fonts/fonts.h"
+#include "theme.h"
 
 namespace dashboard {
 namespace {
@@ -22,14 +23,7 @@ constexpr uint32_t kConnected = 0x4ADE80;     // Link icon: OBD adapter answerin
 constexpr uint32_t kConnecting = 0x3B82F6;    // Link icon: trying to connect (pulsing)
 constexpr uint32_t kDisconnected = 0x4B5563;  // Link icon: not using the adapter (solid)
 constexpr uint32_t kWarning = 0xF87171;       // Trouble code, RPM past redline
-
-constexpr uint32_t kLoadColor = 0x22C55E;     // Bottom arc
-constexpr uint32_t kTimingColor = 0x8B5CF6;   // Top arc
-constexpr uint32_t kCoolantColor = 0xEF4444;  // Left arc + ENG caption (red)
-constexpr uint32_t kIntakeAirColor = 0x06B6D4;  // Right arc
-constexpr uint32_t kMapColor = 0xF97316;      // Outer ring (orange)
-constexpr uint32_t kThrottleColor = 0xFACC15; // Middle ring (yellow)
-constexpr uint32_t kVoltColor = 0x3B82F6;     // Inner ring (blue)
+// Arc and ring colours are user settings: see theme.h (defaults) and applyColors().
 
 /************************************************************************************
  *            Geometry (screen pixels, origin top-left, 240x240)
@@ -84,6 +78,8 @@ lv_obj_t *coolantValue, *intakeAirValue;
 lv_obj_t *voltStat, *mapStat, *throttleStat;
 lv_obj_t *fuelStat;  // No ring; grey bullet
 lv_obj_t *fuelUnit;  // "km/L" or "L/h", switches with speed
+lv_obj_t *coolantCaption, *intakeAirCaption;  // "ENG" / "AIR", coloured like their arcs
+lv_obj_t *ringBullets[3];                     // Bullets of the MAP, throttle and voltage rows
 
 /************************************************************************************
  *            Helpers
@@ -141,7 +137,7 @@ void setArcFraction(lv_obj_t *arc, float fraction) { lv_arc_set_value(arc, lroun
 
 // Left edge arc (coolant), filling upward, with two white ticks marking the optimum range.
 void createCoolantEdge(lv_obj_t *parent) {
-    coolantEdge = makeEdgeArc(parent, kLeftStart, kLeftEnd, kCoolantColor, LV_ARC_MODE_NORMAL);
+    coolantEdge = makeEdgeArc(parent, kLeftStart, kLeftEnd, kTrack, LV_ARC_MODE_NORMAL);  // Colour: applyColors()
 
     // Two short white ticks inside the arc marking the optimum range (thermostat open .. fan).
     // Created after the arc so they sit on top of the fill.
@@ -188,8 +184,9 @@ lv_obj_t *makeChip(lv_obj_t *parent, const char *text) {
 }
 
 // Side column: small coloured caption, value, unit chip. Returns the value label.
-lv_obj_t *makeSideColumn(lv_obj_t *parent, int32_t x, const char *caption, uint32_t captionColor, const char *unit) {
-    placeAt(makeLabel(parent, smallFont, captionColor, caption), x, kColumnCaptionY);
+lv_obj_t *makeSideColumn(lv_obj_t *parent, int32_t x, const char *caption, lv_obj_t **captionOut, const char *unit) {
+    *captionOut = makeLabel(parent, smallFont, kTextSecondary, caption);  // Colour set by applyColors()
+    placeAt(*captionOut, x, kColumnCaptionY);
 
     lv_obj_t *value = makeLabel(parent, valueFont, kTextPrimary, "--");
     placeAt(value, x, kColumnValueY);
@@ -200,9 +197,11 @@ lv_obj_t *makeSideColumn(lv_obj_t *parent, int32_t x, const char *caption, uint3
 
 // One row beside the rings: a coloured bullet, a number, and optionally a smaller unit after it
 // (e.g. "82" + "kPa"). Returns the number label; the unit label goes to `unitOut` if given.
-lv_obj_t *makeStatRow(lv_obj_t *parent, int32_t y, uint32_t color, const char *unit = nullptr, lv_obj_t **unitOut = nullptr) {
+lv_obj_t *makeStatRow(lv_obj_t *parent, int32_t y, uint32_t color, const char *unit = nullptr, lv_obj_t **unitOut = nullptr,
+                      lv_obj_t **bulletOut = nullptr) {
     lv_obj_t *bullet = makeLabel(parent, smallFont, color, LV_SYMBOL_BULLET);
     lv_obj_align(bullet, LV_ALIGN_TOP_LEFT, kStatX, y - 8);
+    if (bulletOut != nullptr) *bulletOut = bullet;
 
     // Number and unit sit side by side, bottoms aligned so the unit lines up with the number's baseline.
     lv_obj_t *row = lv_obj_create(parent);
@@ -299,10 +298,11 @@ void create(lv_obj_t *screen) {
     lv_obj_set_scrollbar_mode(screen, LV_SCROLLBAR_MODE_OFF);
 
     // Edge arcs. Right and bottom fill "backwards" so every arc fills from its lower/left end.
-    timingEdge = makeEdgeArc(screen, kTopStart, kTopEnd, kTimingColor, LV_ARC_MODE_NORMAL);
+    // Arc, ring, caption and bullet colours are set at the end by applyColors().
+    timingEdge = makeEdgeArc(screen, kTopStart, kTopEnd, kTrack, LV_ARC_MODE_NORMAL);
     createCoolantEdge(screen);
-    intakeAirEdge = makeEdgeArc(screen, kRightStart, kRightEnd, kIntakeAirColor, LV_ARC_MODE_REVERSE);
-    loadEdge = makeEdgeArc(screen, kBottomStart, kBottomEnd, kLoadColor, LV_ARC_MODE_REVERSE);
+    intakeAirEdge = makeEdgeArc(screen, kRightStart, kRightEnd, kTrack, LV_ARC_MODE_REVERSE);
+    loadEdge = makeEdgeArc(screen, kBottomStart, kBottomEnd, kTrack, LV_ARC_MODE_REVERSE);
 
     timingLabel = makeLabel(screen, arcLabelFont, kTextSecondary, "ADV --");
     placeAt(timingLabel, kCenter, kTopLabelY);
@@ -327,23 +327,41 @@ void create(lv_obj_t *screen) {
     linkIcon = makeLabel(captionRow, smallFont, kDisconnected, OBD_USE_BLUETOOTH ? LV_SYMBOL_BLUETOOTH : LV_SYMBOL_WIFI);
 
     // Side columns
-    coolantValue = makeSideColumn(screen, kLeftColumnX, "ENG", kCoolantColor, "\xC2\xB0" "C");
-    intakeAirValue = makeSideColumn(screen, kRightColumnX, "AIR", kIntakeAirColor, "\xC2\xB0" "C");
+    coolantValue = makeSideColumn(screen, kLeftColumnX, "ENG", &coolantCaption, "\xC2\xB0" "C");
+    intakeAirValue = makeSideColumn(screen, kRightColumnX, "AIR", &intakeAirCaption, "\xC2\xB0" "C");
 
-    // Concentric rings, full circles starting at 12 o'clock
-    // Order is outer to inner; the value rows beside them follow the same order top to bottom.
-    const uint32_t ringColors[] = {kMapColor, kThrottleColor, kVoltColor};
+    // Concentric rings, full circles starting at 12 o'clock: MAP (outer), throttle, voltage (inner).
+    // The value rows beside them follow the same order top to bottom (fuel sits third, with no ring).
     for (int i = 0; i < 3; i++) {
-        rings[i] = makeArc(screen, kRingsX, kRingsY, kRingDiameters[i], kRingWidth, ringColors[i]);
+        rings[i] = makeArc(screen, kRingsX, kRingsY, kRingDiameters[i], kRingWidth, kTrack);
         lv_arc_set_rotation(rings[i], 270);
         lv_arc_set_bg_angles(rings[i], 0, 360);
     }
-    mapStat = makeStatRow(screen, kStatFirstY, kMapColor, "kPa");
-    throttleStat = makeStatRow(screen, kStatFirstY + kStatSpacing, kThrottleColor);
+    mapStat = makeStatRow(screen, kStatFirstY, kTrack, "kPa", nullptr, &ringBullets[0]);
+    throttleStat = makeStatRow(screen, kStatFirstY + kStatSpacing, kTrack, nullptr, nullptr, &ringBullets[1]);
     fuelStat = makeStatRow(screen, kStatFirstY + 2 * kStatSpacing, kTextSecondary, "L/h", &fuelUnit);
-    voltStat = makeStatRow(screen, kStatFirstY + 3 * kStatSpacing, kVoltColor, "V");
+    voltStat = makeStatRow(screen, kStatFirstY + 3 * kStatSpacing, kTrack, "V", nullptr, &ringBullets[2]);
 
+    applyColors(theme::current());
     show(VehicleData{});
+}
+
+void applyColors(const GaugeColors &c) {
+    auto fill = [](lv_obj_t *arc, uint32_t color) { lv_obj_set_style_arc_color(arc, lv_color_hex(color), LV_PART_INDICATOR); };
+    auto text = [](lv_obj_t *label, uint32_t color) { lv_obj_set_style_text_color(label, lv_color_hex(color), LV_PART_MAIN); };
+
+    fill(timingEdge, c.timing);
+    fill(loadEdge, c.load);
+    fill(coolantEdge, c.coolant);
+    fill(intakeAirEdge, c.intakeAir);
+    text(coolantCaption, c.coolant);
+    text(intakeAirCaption, c.intakeAir);
+
+    const uint32_t ringColors[3] = {c.map, c.throttle, c.voltage};
+    for (int i = 0; i < 3; i++) {
+        fill(rings[i], ringColors[i]);
+        text(ringBullets[i], ringColors[i]);
+    }
 }
 
 void showWifiSearch(bool searching) {

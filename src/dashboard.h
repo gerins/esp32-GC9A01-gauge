@@ -2,6 +2,7 @@
 
 #include <lvgl.h>
 
+#include "theme.h"
 #include "vehicle_data.h"
 
 // Watch-style engine dashboard for the 240x240 round screen.
@@ -24,5 +25,8 @@ void show(const VehicleData &data);
 // true: the link icon shows the WiFi symbol (looking for the update WiFi at startup).
 // false: it shows the OBD adapter's symbol (Bluetooth or WiFi, per config.h).
 void showWifiSearch(bool searching);
+
+// Recolours the arcs, rings, ENG/AIR captions and ring bullets (e.g. after changing them on the web page).
+void applyColors(const GaugeColors &colors);
 
 }  // namespace dashboard

@@ -24,6 +24,7 @@
 #include "src/fuel.h"
 #include "src/obd/obd_reader.h"
 #include "src/smoothing.h"
+#include "src/theme.h"
 #include "src/update_mode.h"
 
 #if __has_include("secrets.h")
@@ -102,6 +103,7 @@ void setup() {
     Serial.printf("LVGL v%d.%d.%d\n", lv_version_major(), lv_version_minor(), lv_version_patch());
 
     initDisplay();
+    theme::load();  // Colours saved from the web page (defaults if none)
     dashboard::create(lv_screen_active());
     lv_refr_now(nullptr);  // Draw immediately instead of showing random pixels
 

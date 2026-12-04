@@ -1,0 +1,33 @@
+#pragma once
+
+#include <stdint.h>
+
+// Gauge colours that can be changed from the update web page.
+// Saved in the ESP32's flash (NVS), so they survive power-off and firmware updates.
+struct GaugeColors {
+    uint32_t timing = 0x8B5CF6;     // Top arc: timing advance
+    uint32_t load = 0x22C55E;       // Bottom arc: engine load
+    uint32_t coolant = 0xEF4444;    // Left arc + ENG caption: coolant temperature
+    uint32_t intakeAir = 0x06B6D4;  // Right arc + AIR caption: intake air temperature
+    uint32_t map = 0xF97316;        // Outer ring + bullet: MAP
+    uint32_t throttle = 0xFACC15;   // Middle ring + bullet: throttle
+    uint32_t voltage = 0x3B82F6;    // Inner ring + bullet: battery voltage
+};
+
+namespace theme {
+
+// One editable colour, for building the settings page.
+struct Entry {
+    const char *key;    // Name in flash and in the web form
+    const char *label;  // Shown on the web page
+    uint32_t GaugeColors::*field;
+};
+extern const Entry kEntries[];
+extern const int kEntryCount;
+
+void load();                           // Read saved colours from flash (defaults where none saved)
+const GaugeColors &current();
+void save(const GaugeColors &colors);  // Store in flash and make current
+void resetToDefaults();
+
+}  // namespace theme

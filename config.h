@@ -32,7 +32,6 @@ constexpr uint32_t kStartupSweepMs = 2000;
 // At every start, try the update WiFi for this long. If it connects, the gauge shows the
 // update page address instead of the dashboard. 0 = never look for WiFi.
 constexpr uint32_t kUpdateWifiTimeoutMs = 5000;
-constexpr const char *kUpdateHostname = "gauge";  // Page also at http://gauge.local
 
 /************************************************************************************
  *            Data source

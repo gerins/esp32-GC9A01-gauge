@@ -117,7 +117,7 @@ At every start the gauge looks for the WiFi in `secrets.h` (home WiFi or a phone
 5 seconds, with the WiFi icon pulsing next to "RPM":
 
 - **Found:** the screen switches to **UPDATE MODE** and shows an address such as
-  `http://192.168.1.50` (also `http://gauge.local`). Bluetooth is not started.
+  `http://192.168.1.50`. Bluetooth is not started.
 - **Not found:** WiFi is switched off, the icon changes to Bluetooth and the gauge starts normally.
 
 To update:
@@ -131,7 +131,22 @@ To update:
 
 The new firmware goes into the second app slot, so a failed or interrupted upload leaves the old
 version running. The **first** upload after switching to the OTA partition scheme must be done
-by cable. To leave update mode without updating, turn the WiFi off and restart the gauge.
+by cable. To leave update mode without updating, use **Save & show gauge** (below), or turn the
+WiFi off and restart the gauge.
+
+### Changing colours
+
+The same page (in update mode) has a colour picker for each arc and ring: timing advance, engine
+load, coolant, intake air, MAP, throttle and battery voltage. The ENG/AIR captions and the ring
+bullets follow their arc or ring.
+
+- **Save & show gauge**: saves, switches WiFi off and returns to the dashboard with the new
+  colours, so you can check them straight away.
+- **Save only**: saves and stays in update mode.
+- **Reset to defaults**: back to the original colours (purple, green, red, cyan arcs; orange,
+  yellow, blue rings).
+
+Colours are stored in the ESP32's flash, so they survive power-off and firmware updates.
 
 > The first build compiles all of LVGL and takes several minutes. Later builds only recompile
 > what changed. Changing `lv_conf.h` or any board setting triggers a full rebuild.
@@ -237,6 +252,8 @@ src/
   vehicle_data.h         One snapshot of all values shown
   smoothing.h            Makes values glide between readings
   fuel.h                 Fuel consumption estimate (speed-density)
+  theme.h/.cpp           Arc and ring colours: defaults + saving to flash
+  update_mode.h/.cpp     Startup WiFi check, web page (colours + firmware upload)
   demo_data.h/.cpp       Simulated drive (5-speed manual, 1.5 L petrol)
   obd/elm327.h/.cpp      ELM327 commands and reply parsing
   obd/obd_reader.h/.cpp  Background task: connection, priority polling
