@@ -41,16 +41,15 @@ constexpr uint8_t kPinServo = 23;          // Servo PWM signal
 
 constexpr int kServoMin = 50;              // Servo travel limits (degrees)
 constexpr int kServoMax = 178;
-constexpr int kServoIdleDefault = 86;      // Idle position until one is saved with a 2 s button hold
+constexpr int kServoIdleDefault = 86;      // Idle position until one is saved with a 4 s button hold
 constexpr int kServoStepDegrees = 2;       // Per encoder click
 constexpr int kServoPulseMinUs = 500;      // Servo pulse width range
 constexpr int kServoPulseMaxUs = 2400;
 
 constexpr uint32_t kBrakeDebounceMs = 250;   // Brake must read pressed this long before releasing cruise
 constexpr uint32_t kBrakeCooldownMs = 800;   // Ignore repeat brake triggers within this time
-constexpr uint32_t kShortPressMinMs = 50;    // Short press: release cruise, or resume it
-constexpr uint32_t kShortPressMaxMs = 500;
-constexpr uint32_t kSaveIdleHoldMs = 2000;   // Hold this long: save the current position as idle
+constexpr uint32_t kShortPressMinMs = 50;    // Press from this up to kSaveIdleHoldMs: release cruise, or resume it
+constexpr uint32_t kSaveIdleHoldMs = 4000;   // Hold this long: save the current position as idle
 constexpr uint32_t kIdleSavedNoticeMs = 2000;  // How long "IDLE SAVED" shows on the gauge
 
 /************************************************************************************
@@ -87,6 +86,20 @@ constexpr uint16_t kObdPort = 35000;
 // Bluetooth adapters: the name shown when pairing on a phone, and its PIN (usually 1234 or 0000).
 constexpr const char *kObdBluetoothName = "OBDII";
 constexpr const char *kObdBluetoothPin = "1234";
+// The adapter's Bluetooth address, tried first. Connecting by address is fast and works with
+// adapters that don't send their name while scanning (many cheap ELM327s). "" = none.
+constexpr const char *kObdBluetoothAddress = "00:1D:A5:08:26:F5";
+
+// Auto-detect: if the address above (or the last remembered one) fails 3 times in a row, scan and
+// connect to a device named kObdBluetoothName, or else one whose address starts with
+// kObdAddressPrefix (the chip maker code most ELM327 clones share). The first address that works
+// is remembered in flash and tried first from then on, so a new adapter needs no code change.
+constexpr bool kObdAutoDetect = true;
+constexpr const char *kObdAddressPrefix = "00:1D:A5";
+constexpr uint32_t kObdScanMs = 8000;  // How long each scan listens
+// false = plain Bluetooth link. Many ELM327 clones (including this adapter) hang up on an
+// encrypted/authenticated connection request and only accept a plain one.
+constexpr bool kObdBluetoothSecure = false;
 
 // Ask the ELM327 to reply as soon as the first answer arrives (faster). Some poor-quality
 // clones don't support this; set to false if every reading shows "--" or 0.

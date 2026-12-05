@@ -119,11 +119,12 @@ void handleEncoder(bool brakeHeld) {
     previousClk = clk;
 }
 
-// Button: short press = release / resume; hold 2 s = save current position as idle.
-void handleButton(uint32_t now) {
+// Button: press under 4 s = release / resume; hold 4 s = save current position as idle.
+// Resume is refused while the brake pedal is held, so the throttle never opens against the brake.
+void handleButton(uint32_t now, bool brakeHeld) {
     static bool down = false;
     static uint32_t downSince = 0;
-    static bool holdDone = false;  // The 2 s action already ran for this press
+    static bool holdDone = false;  // The 4 s action already ran for this press
 
     const bool pressed = digitalRead(config::kPinEncoderButton) == LOW;
     if (pressed && !down) {
@@ -132,7 +133,7 @@ void handleButton(uint32_t now) {
         holdDone = false;
     } else if (pressed && down) {
         if (!holdDone && now - downSince >= config::kSaveIdleHoldMs) {
-            holdDone = true;  // Save as soon as 2 s is reached, so the "IDLE SAVED" notice shows while held
+            holdDone = true;  // Save as soon as 4 s is reached, so the "IDLE SAVED" notice shows while held
             idleAngle = angle;
             lastCruiseAngle = angle;
             saveIdle(idleAngle);
@@ -141,12 +142,14 @@ void handleButton(uint32_t now) {
     } else if (!pressed && down) {
         down = false;
         const uint32_t held = now - downSince;
-        if (holdDone || held < config::kShortPressMinMs || held >= config::kShortPressMaxMs) return;
+        if (holdDone || held < config::kShortPressMinMs) return;
 
         if (angle != idleAngle) {
             lastCruiseAngle = angle;  // Cruise holding: remember and release
             Serial.printf("Cruise: released (remembered %d deg)\n", lastCruiseAngle);
             releaseToIdle();
+        } else if (brakeHeld) {
+            Serial.println("Cruise: resume ignored, brake pressed");
         } else if (lastCruiseAngle != idleAngle) {
             Serial.printf("Cruise: resume %d deg\n", lastCruiseAngle);  // Released: resume
             moveTo(lastCruiseAngle);
@@ -163,7 +166,7 @@ void cruiseTask(void *) {
             releaseToIdle();
         } else {
             handleEncoder(brakeHeld);
-            handleButton(now);
+            handleButton(now, brakeHeld);
         }
         publish(now);
         esp_task_wdt_reset();

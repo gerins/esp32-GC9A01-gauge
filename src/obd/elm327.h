@@ -14,7 +14,13 @@ class Elm327 {
     bool command(const char *command, char *response, size_t responseSize, uint32_t timeoutMs);
 
     // Speed-oriented setup: no echo/spaces/headers, aggressive adaptive timing, auto protocol.
-    bool initialize();
+    // Returns false if the adapter doesn't answer.
+    bool setup();
+
+    // Asks the car for its supported PIDs. Needs the ignition on; on older cars the first try
+    // runs the slow K-line start-up (a few seconds).
+    enum class CarStatus { Answering, NotAnswering, AdapterSilent };
+    CarStatus detectCar();
 
    private:
     Stream *stream_ = nullptr;

@@ -10,6 +10,7 @@
 #include "../config.h"
 #include "dashboard.h"
 #include "fonts/fonts.h"
+#include "obd/obd_reader.h"
 #include "theme.h"
 
 namespace update_mode {
@@ -92,6 +93,11 @@ const char kPageBottom[] = R"HTML(</form>
 dashboard with the new settings; this page stops working then, so restart the gauge to return
 to update mode.</p>
 
+<h2>OBD adapter</h2>
+<p>%ADAPTER%</p>
+<button class="quiet" onclick="forgetAdapter()">Forget adapter</button>
+<p class="msg" id="amsg"></p>
+
 <h2>Firmware update</h2>
 <p>In Arduino IDE: <b>Sketch &rarr; Export Compiled Binary</b>, then pick the
 <code>esp32-GC9A01-gauge.ino.bin</code> file from the sketch's <code>build</code> folder
@@ -106,6 +112,12 @@ function saveColors(action){
   var m=document.getElementById('cmsg');m.textContent='Saving...';
   fetch('/colors',{method:'POST',body:d}).then(function(r){return r.text();}).then(function(t){
     m.textContent=t;if(action=='reset')setTimeout(function(){location.reload();},800);
+  }).catch(function(){m.textContent='Could not reach the gauge.';});
+}
+function forgetAdapter(){
+  var m=document.getElementById('amsg');
+  fetch('/forget-adapter',{method:'POST'}).then(function(r){return r.text();}).then(function(t){
+    m.textContent=t;setTimeout(function(){location.reload();},1500);
   }).catch(function(){m.textContent='Could not reach the gauge.';});
 }
 function upload(){
@@ -146,6 +158,19 @@ void sendPage() {
         page += row;
     }
     page += kPageBottom;
+
+    // OBD adapter section: which address the gauge will try first.
+    const String remembered = obd::rememberedAdapter();
+    String adapter;
+    if (remembered.length() > 0) {
+        adapter = "Remembered adapter: <b>" + remembered + "</b>. The gauge connects to it first.";
+    } else {
+        adapter = String("No adapter remembered. The gauge tries <b>") +
+                  (config::kObdBluetoothAddress[0] ? config::kObdBluetoothAddress : "none") +
+                  "</b> from config.h, then scans for one.";
+    }
+    page.replace("%ADAPTER%", adapter);
+
     server.sendHeader("Connection", "close");
     server.send(200, "text/html", page);
 }
@@ -153,6 +178,16 @@ void sendPage() {
 // Only accept changes sent from this page itself, so another website open in your browser
 // can't change the gauge (there is no login).
 bool fromOwnPage() { return server.header("Origin") == String("http://") + server.header("Host"); }
+
+void forgetAdapter() {
+    server.sendHeader("Connection", "close");
+    if (!fromOwnPage()) {
+        server.send(403, "text/plain", "Refused: use the gauge's own page.");
+        return;
+    }
+    obd::forgetAdapter();
+    server.send(200, "text/plain", "Adapter forgotten. Next start: the address in config.h first, then a scan.");
+}
 
 void saveColors() {
     server.sendHeader("Connection", "close");
@@ -272,6 +307,7 @@ void startServer() {
     server.collectHeaders(kHeaders, 2);
     server.on("/", HTTP_GET, sendPage);
     server.on("/colors", HTTP_POST, saveColors);
+    server.on("/forget-adapter", HTTP_POST, forgetAdapter);
     server.on("/update", HTTP_POST, finishUpload, receiveUpload);
     server.begin();
 }

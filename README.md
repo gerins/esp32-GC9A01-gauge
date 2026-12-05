@@ -22,7 +22,9 @@ that works with an ELM327 app should work.
 - **Fuel consumption**: km/L while moving, L/h when stopped, estimated from MAP, intake air
   temperature and RPM (no fuel-rate sensor needed)
 - **Check-engine light**: the "RPM" caption is replaced by the trouble code, e.g. `⚠ P0301 +1`
-- **Connection status**: Bluetooth icon is solid green when connected and pulses blue while connecting
+- **Connection status**: Bluetooth icon pulses blue while looking for the adapter, turns solid orange
+  when the adapter is connected but the car is not answering (ignition off), and solid green when
+  reading the car
 - **Smooth on a slow bus**: RPM is polled most often, and every value glides between readings like a needle
 - **Demo mode**: if the adapter isn't connected after 15 s, a realistic simulated drive plays
   (including cruise control on the highway stretches) while it keeps retrying in the background
@@ -103,8 +105,7 @@ Copy `libraries/lvgl/lv_conf_template.h` to `libraries/lv_conf.h` (next to the `
 #if 1                                        // first line: enable the file
 #define LV_USE_STDLIB_MALLOC LV_STDLIB_CLIB   // use the ESP32 heap instead of a fixed 64 KB pool
 #define LV_USE_TFT_ESPI      1                // LVGL's TFT_eSPI display driver
-#define LV_USE_LOG           1                // errors on the Serial Monitor
-#define LV_LOG_LEVEL         LV_LOG_LEVEL_ERROR
+#define LV_USE_LOG           0                // off: saves flash (the sketch's own Serial messages stay)
 #define LV_USE_ASSERT_NULL   1
 #define LV_USE_ASSERT_MALLOC 1
 #define LV_ASSERT_HANDLER __builtin_trap();   // reboot with a logged reason instead of freezing
@@ -120,7 +121,8 @@ and the flex layout. Set all of these to `0`:
 - Themes and layouts: `LV_USE_THEME_SIMPLE`, `LV_USE_THEME_MONO`, `LV_USE_GRID`
 - Colour formats: `LV_DRAW_SW_SUPPORT_RGB565_SWAPPED`, `RGB565A8`, `RGB888`, `XRGB8888`,
   `ARGB8888_PREMULTIPLIED`, `L8`, `AL88`, `I1`
-- Other: `LV_USE_OBSERVER`, `LV_USE_TINY_TTF` (the fonts are pre-rendered bitmaps)
+- Other: `LV_USE_OBSERVER`, `LV_USE_TINY_TTF` (the fonts are pre-rendered bitmaps), `LV_USE_LOG`,
+  `LV_USE_FONT_PLACEHOLDER`
 
 Keep `LV_USE_ARC`, `LV_USE_LABEL`, `LV_USE_LINE`, `LV_USE_IMAGE`, `LV_USE_FLEX`,
 `LV_USE_THEME_DEFAULT`, `LV_FONT_MONTSERRAT_14` and the `RGB565`, `ARGB8888` and `A8` formats on.
@@ -168,7 +170,7 @@ version running. The **first** upload after switching to the OTA partition schem
 by cable. To leave update mode without updating, use **Save & show gauge** (below), or turn the
 WiFi off and restart the gauge.
 
-### Changing rotation and colours
+### Changing rotation, colours and the OBD adapter
 
 The same page (in update mode) has:
 
@@ -189,6 +191,11 @@ Buttons:
 Settings are stored in the ESP32's flash, so they survive power-off and firmware updates.
 Cruise control is locked to idle while the gauge is in update mode.
 
+**OBD adapter**: shows the Bluetooth adapter address the gauge remembered (from auto-detect),
+or that none is remembered. **Forget adapter** clears it: on the next start the gauge tries the
+address in `config.h` first, then scans for an adapter and remembers the one that answers.
+Useful after switching to a different adapter.
+
 ## Cruise control
 
 A servo pulls the throttle; a rotary encoder with a push button sets it. Wiring (fixed, from the
@@ -207,10 +214,10 @@ Controls:
 | Action | What happens | Gauge shows |
 |---|---|---|
 | Rotate the encoder | Throttle moves 2° per click | green `CRUISE` pill while away from idle |
-| **Short press** while cruise holds the throttle | Remembers the position and releases to idle | pill disappears |
-| **Short press** again | Resumes the remembered position | `CRUISE` pill |
-| **Hold 2 s** | Saves the current position as the new idle | blue `✓ IDLE SAVED` pill for 2 s |
-| **Brake** (held 250 ms) | Remembers the position and releases to idle; a short press resumes | pill disappears |
+| **Press** (under 4 s) while cruise holds the throttle | Remembers the position and releases to idle | pill disappears |
+| **Press** again (brake released) | Resumes the remembered position; ignored while the brake is pressed | `CRUISE` pill |
+| **Hold 4 s** | Saves the current position as the new idle | blue `✓ IDLE SAVED` pill for 2 s |
+| **Brake** (held 250 ms) | Remembers the position and releases to idle; a press resumes after the pedal is released | pill disappears |
 
 While a trouble code is shown in place of "RPM", the cruise pill is hidden to keep the row short;
 cruise itself keeps working.
@@ -241,6 +248,9 @@ sketch, so an idle position saved there carries over. Pins, travel limits and ti
 | `kDemoFallbackMs` | `15000` | Switch to demo after this long without a connection (`0` = never) |
 | `OBD_USE_BLUETOOTH` | `1` | `1` = Bluetooth ELM327, `0` = WiFi ELM327 |
 | `kObdBluetoothName` / `kObdBluetoothPin` | `"OBDII"` / `"1234"` | Name shown when pairing on a phone, and its PIN (sometimes `0000`) |
+| `kObdBluetoothAddress` | `"00:1D:A5:08:26:F5"` | Adapter address tried first (after any remembered one): fast, and works when the adapter does not send its name |
+| `kObdAutoDetect` / `kObdAddressPrefix` | `true` / `"00:1D:A5"` | If the address fails 3 times, scan and pick a device named `kObdBluetoothName` or with this address prefix; the working address is remembered in flash |
+| `kObdBluetoothSecure` | `false` | `false` = plain link. Many ELM327 clones hang up on a secure (encrypted) connection request |
 | `kObdWifiSsid`, `kObdHost`, `kObdPort` | `WiFi_OBDII`, `192.168.0.10`, `35000` | For WiFi adapters |
 | `kObdExpectSingleReply` | `true` | Faster replies; set `false` if all values stay at 0 |
 | `kRpmRedline` | `6500` | RPM turns red at or above this |
@@ -258,7 +268,7 @@ sketch, so an idle position saved there carries over. Pins, travel limits and ti
 | `kServoMin` / `kServoMax` / `kServoIdleDefault` | `50` / `178` / `86` | Servo travel limits and the idle position until one is saved |
 | `kServoStepDegrees` | `2` | Throttle change per encoder click |
 | `kBrakeDebounceMs`, `kBrakeCooldownMs` | `250`, `800` | Brake must read pressed this long; repeat triggers ignored within the cooldown |
-| `kShortPressMaxMs`, `kSaveIdleHoldMs` | `500`, `2000` | Short press (release/resume) and hold-to-save-idle times |
+| `kShortPressMinMs`, `kSaveIdleHoldMs` | `50`, `4000` | Presses between these times release/resume; holding the full time saves idle |
 
 WiFi details for updates live in `secrets.h`; rotation and colours are set on the web page.
 
@@ -271,7 +281,9 @@ WiFi details for updates live in `secrets.h`; rotation and colours are set on th
 3. **Startup sweep** (2 s), while the gauge **looks for the update WiFi** for 5 s (pulsing WiFi icon).
 4. WiFi found: **update mode** (web page). Not found: WiFi is switched off to free its RAM, the
    icon changes to Bluetooth and the **OBD connection** starts in the background.
-5. No OBD answer for 15 s: **demo mode** until the adapter answers.
+5. Adapter connected (orange icon): the gauge keeps the link open and asks the car every few
+   seconds; when it answers, the icon turns green and live data starts.
+6. No car data for 15 s: **demo mode** until the car answers.
 
 At every start the Serial Monitor prints why the ESP32 last restarted (`power on`, `WATCHDOG`,
 `crash`, `BROWNOUT`…) and then reports free RAM every 5 s.
@@ -280,7 +292,7 @@ At every start the Serial Monitor prints why the ESP32 last restarted (`power on
 
 There is no setup screen. The ESP32 connects on its own using the settings in `config.h`:
 
-1. On power-up it searches for the Bluetooth adapter by name, pairs with the PIN and connects.
+1. On power-up it connects to the Bluetooth adapter by address: the last one that worked (remembered in flash), else the one in `config.h`. If that fails 3 times it scans for an adapter (by name, or an `00:1D:A5…` address), and remembers the one that answers. A replacement adapter is found by itself.
 2. It sets up the ELM327 for speed (`ATE0 ATL0 ATS0 ATH0 ATAT2`) and auto-detects the protocol (`ATSP0`).
 3. The first request (`0100`) triggers the K-line "bus init", which can take a few seconds.
 4. If anything fails it retries every few seconds, forever, so the order in which you plug in the
@@ -376,15 +388,18 @@ docs/                    Images used in this README
 | Screen shows sparkles / "glitter" | Lower `SPI_FREQUENCY` in `Setup200_GC9A01.h` (20 MHz, or 10 MHz), shorten wires, tie RST to 3V3 |
 | `Sketch too big` / `text section exceeds available space` | Board **ESP32 Dev Module** + Partition Scheme **Minimal SPIFFS (1.9MB APP with OTA)** |
 | Update page says "No OTA partition" | The board was flashed with a partition scheme without OTA: select Minimal SPIFFS and upload once by cable |
-| Bluetooth icon keeps pulsing blue | Ignition on? Phone disconnected from the adapter? Name and PIN in `config.h` correct? Open the Serial Monitor (115200 baud) and read the `OBD:` lines |
+| Bluetooth icon keeps pulsing blue | The adapter isn't connecting: adapter powered? Phone Bluetooth off (it may grab the adapter)? Update WiFi out of range (otherwise it stays in update mode)? Read the `OBD:` lines in the Serial Monitor (115200 baud) |
+| Bluetooth icon solid orange | The adapter is connected but the car isn't answering: switch the ignition on. Expected on the bench with no car; the battery voltage still shows |
+| Serial Monitor shows `close_by_remote:1` right after connecting | The adapter refuses the link: phone still connected, or it needs `kObdBluetoothSecure = false` (the default) |
+| `OBD: no adapter found in the scan` | Adapter powered and not connected to a phone? The scan lists every device it saw (`OBD:   found …`): if your adapter's address starts differently, set `kObdAddressPrefix` or put its address in `kObdBluetoothAddress` |
 | Connected (green) but values stay at 0 | Set `kObdExpectSingleReply = false` |
-| Values move but the Bluetooth icon pulses blue | Demo mode: no connection for 15 s. Real data takes over as soon as the adapter answers |
+| Values move but the Bluetooth icon is blue or orange | Demo mode: no car data for 15 s. Real data takes over as soon as the car answers |
 | Colours look blue in photos | Usually the phone camera on a dark screen; check in person |
 | Screen black after a TFT_eSPI library update | The update reset `Setup200_GC9A01.h`: set the pins, `USE_HSPI_PORT` and 20 MHz again (see setup step 2) |
 | Serial Monitor says `Last reset: BROWNOUT` | The supply voltage dipped, e.g. while cranking the engine: use a better 5 V supply |
 | Serial Monitor says `Last reset: WATCHDOG` | Something froze for 3 s and the gauge restarted itself; send the log lines before the restart |
 | Encoder turns the throttle the wrong way | Swap the encoder's CLK and DT wires (or the pin numbers in `config.h`) |
-| Servo hits its end stop or doesn't close fully | Adjust `kServoMin` / `kServoMax`, then save a new idle with a 2 s hold |
+| Servo hits its end stop or doesn't close fully | Adjust `kServoMin` / `kServoMax`, then save a new idle with a 4 s hold |
 
 ## Credits
 

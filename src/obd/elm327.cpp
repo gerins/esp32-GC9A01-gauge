@@ -31,7 +31,7 @@ bool Elm327::command(const char *command, char *response, size_t responseSize, u
     return false;
 }
 
-bool Elm327::initialize() {
+bool Elm327::setup() {
     char reply[64];
     // ATZ resets the chip and can take about a second.
     if (!command("ATZ", reply, sizeof(reply), 3000)) return false;
@@ -47,11 +47,16 @@ bool Elm327::initialize() {
     for (const char *cmd : kSetup) {
         if (!command(cmd, reply, sizeof(reply), 1000)) return false;
     }
+    return true;
+}
 
+Elm327::CarStatus Elm327::detectCar() {
+    char reply[64];
     // First real request: makes the ELM327 run the slow K-line "bus init" and lock the protocol.
-    if (!command("0100", reply, sizeof(reply), 15000)) return false;
+    // With no car (or ignition off) the adapter answers "UNABLE TO CONNECT" / "BUS INIT: ERROR".
+    if (!command("0100", reply, sizeof(reply), 15000)) return CarStatus::AdapterSilent;
     uint8_t data[4];
-    return elm::parseMode01(reply, 0x00, data, 4) == 4;
+    return elm::parseMode01(reply, 0x00, data, 4) == 4 ? CarStatus::Answering : CarStatus::NotAnswering;
 }
 
 namespace elm {

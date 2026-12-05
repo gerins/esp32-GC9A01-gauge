@@ -1,5 +1,7 @@
 #pragma once
 
+#include <Arduino.h>
+
 #include "../vehicle_data.h"
 
 // Reads engine data from an ELM327 adapter (WiFi or Bluetooth, see config.h) in a background
@@ -15,7 +17,15 @@ namespace obd {
 
 void begin();
 
-// Latest values read from the car. obdConnected is false while (re)connecting.
+// Latest values read from the car. obdConnected = car answering; adapterConnected = linked to
+// the ELM327 but the car is not answering (ignition off); obdConnecting = still looking for the adapter.
 VehicleData latest();
+
+// The Bluetooth adapter address remembered in flash by auto-detect ("" if none).
+String rememberedAdapter();
+
+// Clears the remembered address. On the next start the address in config.h is tried first,
+// then a scan if that fails.
+void forgetAdapter();
 
 }  // namespace obd

@@ -21,6 +21,7 @@ constexpr uint32_t kTextSecondary = 0x9CA3AF;
 constexpr uint32_t kChipBackground = 0x1F2329;
 constexpr uint32_t kConnected = 0x4ADE80;     // Link icon: OBD adapter answering (solid)
 constexpr uint32_t kConnecting = 0x3B82F6;    // Link icon: trying to connect (pulsing)
+constexpr uint32_t kAdapterOnly = 0xF59E0B;   // Link icon: adapter connected, car not answering (solid)
 constexpr uint32_t kDisconnected = 0x4B5563;  // Link icon: not using the adapter (solid)
 constexpr uint32_t kWarning = 0xF87171;       // Trouble code, RPM past redline
 constexpr uint32_t kCruiseColor = 0x4ADE80;     // Cruise pill "CRUISE": text...
@@ -229,17 +230,21 @@ lv_obj_t *makeStatRow(lv_obj_t *parent, int32_t y, uint32_t color, const char *u
 
 void setOpacity(void *obj, int32_t opacity) { lv_obj_set_style_opa(static_cast<lv_obj_t *>(obj), static_cast<lv_opa_t>(opacity), LV_PART_MAIN); }
 
-// Solid green = connected, pulsing blue = trying to connect, solid grey = not using the adapter.
-void showConnection(bool connected, bool connecting) {
-    enum State : int8_t { kUnknown, kOff, kTrying, kOn };
+// Solid green = reading the car, solid orange = adapter connected but the car isn't answering
+// (ignition off / not plugged in), pulsing blue = looking for the adapter, solid grey = not used.
+void showConnection(bool connected, bool adapterOnly, bool connecting) {
+    enum State : int8_t { kUnknown, kOff, kTrying, kAdapter, kOn };
     static State shown = kUnknown;
-    const State state = connected ? kOn : (connecting ? kTrying : kOff);
+    const State state = connected ? kOn : (adapterOnly ? kAdapter : (connecting ? kTrying : kOff));
     if (state == shown) return;
     shown = state;
 
     lv_anim_delete(linkIcon, setOpacity);
     lv_obj_set_style_opa(linkIcon, LV_OPA_COVER, LV_PART_MAIN);
-    const uint32_t color = state == kOn ? kConnected : (state == kTrying ? kConnecting : kDisconnected);
+    const uint32_t color = state == kOn        ? kConnected
+                           : state == kAdapter ? kAdapterOnly
+                           : state == kTrying  ? kConnecting
+                                               : kDisconnected;
     lv_obj_set_style_text_color(linkIcon, lv_color_hex(color), LV_PART_MAIN);
 
     if (state == kTrying) {
@@ -419,7 +424,7 @@ void showWifiSearch(bool searching) {
 void show(const VehicleData &d) {
     char text[24];
 
-    showConnection(d.obdConnected, d.obdConnecting);
+    showConnection(d.obdConnected, d.adapterConnected, d.obdConnecting);
     showFault(d.faultCount, d.faultCode);
     showRpm(d.rpm);
 

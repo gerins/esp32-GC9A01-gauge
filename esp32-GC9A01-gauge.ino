@@ -135,7 +135,8 @@ static VehicleData currentReading(uint32_t now) {
     if (!fallBack) return real;
 
     VehicleData demo = makeDemoData(now);
-    demo.obdConnecting = real.obdConnecting;  // Icon keeps pulsing: still retrying in the background
+    demo.obdConnecting = real.obdConnecting;        // Icon still shows the real link state:
+    demo.adapterConnected = real.adapterConnected;  // pulsing = searching, orange = adapter, waiting for car
     return demo;
 }
 

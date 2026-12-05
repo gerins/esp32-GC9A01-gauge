@@ -5,9 +5,9 @@
 // Cruise control: a servo pulls the throttle, set with a rotary encoder.
 //
 //   Rotate encoder ....... move the throttle (2 degrees per click)
-//   Short press .......... cruise holding: remember the position and release to idle
-//                          released: resume the remembered position
-//   Hold 2 s ............. save the current position as the new idle (shown as "IDLE SAVED")
+//   Press (under 4 s) .... cruise holding: remember the position and release to idle
+//                          released: resume the remembered position (not while braking)
+//   Hold 4 s ............. save the current position as the new idle (shown as "IDLE SAVED")
 //   Brake ................ remember the position and release to idle (250 ms debounce)
 //
 // Runs in its own FreeRTOS task above the screen's priority, checking the inputs every 1 ms,
@@ -21,7 +21,7 @@ struct Status {
     int angle = 0;               // Current servo angle
     int idleAngle = 0;           // Saved idle angle
     int percent = 0;             // How far from idle toward the end of travel, 0-100
-    bool idleJustSaved = false;  // True for a moment after a 2 s hold saved a new idle
+    bool idleJustSaved = false;  // True for a moment after a 4 s hold saved a new idle
 };
 
 // Call first thing in setup(): moves the servo to idle and starts the cruise task.
