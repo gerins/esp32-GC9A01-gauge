@@ -263,6 +263,8 @@ void showConnection(bool connected, bool adapterOnly, bool connecting) {
 }
 
 bool faultShown = false;  // A trouble code is in the caption row: the cruise pill stays hidden
+bool cruiseEngaged = false;  // Cruise holds the throttle: the bottom arc shows cruisePercent instead of load
+int cruisePercent = 0;
 
 // No fault: grey "RPM". Check engine light on: red warning icon + first code, e.g. "P0301 +1".
 void showFault(uint8_t faultCount, const char *faultCode) {
@@ -377,7 +379,7 @@ void applyColors(const GaugeColors &c) {
     auto text = [](lv_obj_t *label, uint32_t color) { lv_obj_set_style_text_color(label, lv_color_hex(color), LV_PART_MAIN); };
 
     fill(timingEdge, c.timing);
-    fill(loadEdge, c.load);
+    fill(loadEdge, cruiseEngaged ? kCruiseColor : c.load);
     fill(coolantEdge, c.coolant);
     fill(intakeAirEdge, c.intakeAir);
     text(coolantCaption, c.coolant);
@@ -391,6 +393,8 @@ void applyColors(const GaugeColors &c) {
 }
 
 void showCruise(const cruise::Status &s) {
+    cruiseEngaged = s.engaged;  // Used by show() for the bottom arc
+    cruisePercent = s.percent;
     char text[24];
     uint32_t color = kCruiseColor, background = kCruiseBg;
     if (s.idleJustSaved) {
@@ -428,9 +432,21 @@ void show(const VehicleData &d) {
     showFault(d.faultCount, d.faultCode);
     showRpm(d.rpm);
 
-    // Bottom: engine load
-    setArcFraction(loadEdge, toFraction(d.engineLoad, config::kLoadMin, config::kLoadMax));
-    snprintf(text, sizeof(text), "LOAD %.0f%%", d.engineLoad);
+    // Bottom: engine load, or the cruise throttle percentage (in cruise green) while cruise holds.
+    static bool bottomShowsCruise = false;
+    if (cruiseEngaged != bottomShowsCruise) {
+        bottomShowsCruise = cruiseEngaged;
+        const uint32_t color = cruiseEngaged ? kCruiseColor : theme::current().load;
+        lv_obj_set_style_arc_color(loadEdge, lv_color_hex(color), LV_PART_INDICATOR);
+        lv_obj_set_style_text_color(loadLabel, lv_color_hex(cruiseEngaged ? kCruiseColor : kTextSecondary), LV_PART_MAIN);
+    }
+    if (cruiseEngaged) {
+        setArcFraction(loadEdge, toFraction(cruisePercent, 0, 100));
+        snprintf(text, sizeof(text), "CC %d%%", cruisePercent);
+    } else {
+        setArcFraction(loadEdge, toFraction(d.engineLoad, config::kLoadMin, config::kLoadMax));
+        snprintf(text, sizeof(text), "LOAD %.0f%%", d.engineLoad);
+    }
     setTextIfChanged(loadLabel, text);
 
     // Top: timing advance

@@ -9,7 +9,7 @@
 // Watch-style engine dashboard for the 240x240 round screen.
 //
 //   Top edge arc ........ ignition timing advance
-//   Bottom edge arc ..... engine load
+//   Bottom edge arc ..... engine load; cruise throttle % (green, "CC n%") while cruise holds
 //   Left edge arc ....... coolant temperature (red), white ticks mark the optimum range
 //   Right edge arc ...... intake air temperature
 //   Side columns ........ coolant (left) and intake air (right) values with a °C chip

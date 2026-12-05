@@ -12,7 +12,7 @@ that works with an ELM327 app should work.
 ## Features
 
 - **Big RPM** in the centre, turning red past the redline
-- **Four edge arcs**: timing advance (top), engine load (bottom), coolant temperature (left, red)
+- **Four edge arcs**: timing advance (top), engine load (bottom; shows the cruise throttle % while cruise is on), coolant temperature (left, red)
   and intake air temperature (right)
 - **Coolant optimum marks**: two white ticks on the coolant arc at 78 °C (thermostat opens) and
   95 °C. Fill ending between them = engine at its best temperature
@@ -213,7 +213,7 @@ Controls:
 
 | Action | What happens | Gauge shows |
 |---|---|---|
-| Rotate the encoder | Throttle moves 2° per click | green `CRUISE` pill while away from idle |
+| Rotate the encoder | Throttle moves 2° per click | green `CRUISE` pill, and the bottom arc shows `CC n%` instead of load |
 | **Press** (under 4 s) while cruise holds the throttle | Remembers the position and releases to idle | pill disappears |
 | **Press** again (brake released) | Resumes the remembered position; ignored while the brake is pressed | `CRUISE` pill |
 | **Hold 4 s** | Saves the current position as the new idle | blue `✓ IDLE SAVED` pill for 2 s |
