@@ -32,15 +32,15 @@ struct Step {
 };
 
 constexpr Step kScript[] = {
-    {Phase::Idle, 0, 6, 0, false},          // Waiting at a traffic light
+    {Phase::Idle, 0, 4, 0, false},          // Waiting at a traffic light
     {Phase::Accelerate, 50, 0, 45, false},  // Pull away through 1st-3rd
-    {Phase::Cruise, 50, 8, 0, false},       // City cruising
-    {Phase::Accelerate, 85, 0, 65, false},  // Merge onto a faster road
-    {Phase::Cruise, 85, 14, 0, true},       // Highway: cruise control on, until braking
+    {Phase::Cruise, 50, 10, 0, true},       // City: cruise control on
+    {Phase::Accelerate, 85, 0, 65, false},  // Merge onto a faster road (switches cruise off)
+    {Phase::Cruise, 85, 20, 0, true},       // Highway: cruise control on, until braking
     {Phase::Brake, 40, 0, 0, false},        // Brake for traffic (switches cruise off)
-    {Phase::Cruise, 40, 6, 0, false},
+    {Phase::Cruise, 40, 4, 0, false},       // Following traffic, no cruise
     {Phase::Accelerate, 70, 0, 80, false},  // Overtake, revving higher
-    {Phase::Cruise, 70, 10, 0, true},       // Cruise control on again
+    {Phase::Cruise, 70, 16, 0, true},       // Cruise control on again
     {Phase::Brake, 0, 0, 0, false},         // Slow down and stop
 };
 constexpr int kScriptLength = sizeof(kScript) / sizeof(kScript[0]);
@@ -119,7 +119,7 @@ void simulate(float dt) {
 
         case Phase::Cruise:
             s.gear = gearFor(s.speed, 1900);
-            if (step.cruiseControl && !s.cruiseOn && s.stepTime >= 2) {
+            if (step.cruiseControl && !s.cruiseOn && s.stepTime >= 1) {
                 s.cruiseOn = true;  // Driver sets cruise once the speed has settled
                 s.cruiseThrottle = 8 + step.targetKmh * 0.16f;
             }

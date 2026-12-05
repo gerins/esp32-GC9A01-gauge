@@ -9,7 +9,7 @@
 // Watch-style engine dashboard for the 240x240 round screen.
 //
 //   Top edge arc ........ ignition timing advance
-//   Bottom edge arc ..... engine load; cruise throttle % (green, "CC n%") while cruise holds
+//   Bottom edge arc ..... engine load; cruise throttle % (grey pill "CC 40%"; arc turns yellow) while cruise holds
 //   Left edge arc ....... coolant temperature (red), white ticks mark the optimum range
 //   Right edge arc ...... intake air temperature
 //   Side columns ........ coolant (left) and intake air (right) values with a °C chip
@@ -28,7 +28,7 @@ void show(const VehicleData &data);
 // false: it shows the OBD adapter's symbol (Bluetooth or WiFi, per config.h).
 void showWifiSearch(bool searching);
 
-// Cruise pill right of the link icon: green "CRUISE" while cruise holds the throttle,
+// Cruise pill right of the link icon: yellow "CRUISE" while cruise holds the throttle,
 // "IDLE SAVED" for a moment after saving a new idle position, hidden otherwise and while a
 // trouble code is shown.
 void showCruise(const cruise::Status &status);

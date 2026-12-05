@@ -29,7 +29,7 @@ that works with an ELM327 app should work.
 - **Demo mode**: if the adapter isn't connected after 15 s, a realistic simulated drive plays
   (including cruise control on the highway stretches) while it keeps retrying in the background
 - **Cruise control**: a servo holds the throttle, set with a rotary encoder; the brake releases
-  it. While it holds the throttle, a green `CRUISE` pill shows right of the Bluetooth icon
+  it. While it holds the throttle, a yellow `CRUISE` pill shows right of the Bluetooth icon
 - **Startup sweep**: every gauge rises to full and back, like a car's instrument cluster
 - **Updates and settings over WiFi**: at startup the gauge briefly looks for your WiFi; if found,
   a web page lets you upload new firmware, rotate the screen and change the arc and ring colours
@@ -213,7 +213,7 @@ Controls:
 
 | Action | What happens | Gauge shows |
 |---|---|---|
-| Rotate the encoder | Throttle moves 2° per click | green `CRUISE` pill, and the bottom arc shows `CC n%` instead of load |
+| Rotate the encoder | Throttle moves 2° per click | yellow `CRUISE` pill, and the bottom arc turns yellow with a grey `CC 40%` pill instead of load |
 | **Press** (under 4 s) while cruise holds the throttle | Remembers the position and releases to idle | pill disappears |
 | **Press** again (brake released) | Resumes the remembered position; ignored while the brake is pressed | `CRUISE` pill |
 | **Hold 4 s** | Saves the current position as the new idle | blue `✓ IDLE SAVED` pill for 2 s |

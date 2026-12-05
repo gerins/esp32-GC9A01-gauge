@@ -24,8 +24,8 @@ constexpr uint32_t kConnecting = 0x3B82F6;    // Link icon: trying to connect (p
 constexpr uint32_t kAdapterOnly = 0xF59E0B;   // Link icon: adapter connected, car not answering (solid)
 constexpr uint32_t kDisconnected = 0x4B5563;  // Link icon: not using the adapter (solid)
 constexpr uint32_t kWarning = 0xF87171;       // Trouble code, RPM past redline
-constexpr uint32_t kCruiseColor = 0x4ADE80;     // Cruise pill "CRUISE": text...
-constexpr uint32_t kCruiseBg = 0x16331F;        // ...and background
+constexpr uint32_t kCruiseColor = 0xFACC15;     // Cruise (yellow): "CRUISE" pill text and the bottom arc...
+constexpr uint32_t kCruiseBg = 0x3A300A;        // ...and the pill background
 constexpr uint32_t kIdleSavedColor = 0x60A5FA;  // "IDLE SAVED" pill: text...
 constexpr uint32_t kIdleSavedBg = 0x172554;     // ...and background
 // Arc and ring colours are user settings: see theme.h (defaults) and applyColors().
@@ -344,14 +344,16 @@ void create(lv_obj_t *screen) {
     // Cruise pill sits right of the link icon: "CRUISE" while cruise holds the throttle.
     cruisePill = lv_obj_create(captionRow);
     lv_obj_remove_style_all(cruisePill);
-    lv_obj_set_size(cruisePill, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+    lv_obj_set_size(cruisePill, LV_SIZE_CONTENT, 17);  // 1 px shorter than the font line, so it clears the big RPM digits above
     lv_obj_set_style_bg_color(cruisePill, lv_color_hex(kCruiseBg), LV_PART_MAIN);
     lv_obj_set_style_bg_opa(cruisePill, LV_OPA_COVER, LV_PART_MAIN);
     lv_obj_set_style_radius(cruisePill, LV_RADIUS_CIRCLE, LV_PART_MAIN);
-    lv_obj_set_style_pad_hor(cruisePill, 7, LV_PART_MAIN);
-    lv_obj_set_style_pad_ver(cruisePill, 1, LV_PART_MAIN);
+    lv_obj_set_style_pad_hor(cruisePill, 5, LV_PART_MAIN);
+    lv_obj_set_style_pad_ver(cruisePill, 0, LV_PART_MAIN);
+    lv_obj_set_style_translate_y(cruisePill, 1, LV_PART_MAIN);  // 1 px lower than the row, away from the RPM digits
     lv_obj_set_clickable(cruisePill, false);
     cruiseLabel = makeLabel(cruisePill, arcLabelFont, kCruiseColor, "");
+    lv_obj_align(cruiseLabel, LV_ALIGN_LEFT_MID, 0, 0);  // The trimmed pixel is empty line space, not the letters
     lv_obj_set_hidden(cruisePill, true);
 
     // Side columns
@@ -432,13 +434,19 @@ void show(const VehicleData &d) {
     showFault(d.faultCount, d.faultCode);
     showRpm(d.rpm);
 
-    // Bottom: engine load, or the cruise throttle percentage (in cruise green) while cruise holds.
+    // Bottom: engine load, or the cruise throttle percentage (arc in cruise yellow) while cruise holds.
     static bool bottomShowsCruise = false;
     if (cruiseEngaged != bottomShowsCruise) {
         bottomShowsCruise = cruiseEngaged;
         const uint32_t color = cruiseEngaged ? kCruiseColor : theme::current().load;
         lv_obj_set_style_arc_color(loadEdge, lv_color_hex(color), LV_PART_INDICATOR);
-        lv_obj_set_style_text_color(loadLabel, lv_color_hex(cruiseEngaged ? kCruiseColor : kTextSecondary), LV_PART_MAIN);
+        lv_obj_set_style_text_color(loadLabel, lv_color_hex(cruiseEngaged ? kTextPrimary : kTextSecondary), LV_PART_MAIN);
+        // While cruising the label becomes a grey pill (like the °C chips); it stays centred as it grows.
+        lv_obj_set_style_bg_color(loadLabel, lv_color_hex(kChipBackground), LV_PART_MAIN);
+        lv_obj_set_style_bg_opa(loadLabel, cruiseEngaged ? LV_OPA_COVER : LV_OPA_TRANSP, LV_PART_MAIN);
+        lv_obj_set_style_radius(loadLabel, LV_RADIUS_CIRCLE, LV_PART_MAIN);
+        lv_obj_set_style_pad_hor(loadLabel, cruiseEngaged ? 7 : 0, LV_PART_MAIN);
+        lv_obj_set_style_pad_ver(loadLabel, cruiseEngaged ? 1 : 0, LV_PART_MAIN);
     }
     if (cruiseEngaged) {
         setArcFraction(loadEdge, toFraction(cruisePercent, 0, 100));
