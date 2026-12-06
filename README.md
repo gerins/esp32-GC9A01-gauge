@@ -16,8 +16,8 @@ that works with an ELM327 app should work.
   and intake air temperature (right)
 - **Coolant optimum marks**: two white ticks on the coolant arc at 78 °C (thermostat opens) and
   95 °C. Fill ending between them = engine at its best temperature
-- **Three rings**: throttle (outer, yellow), **long-term fuel trim** (middle, green; centred on 0 at the top, fills clockwise when the engine runs lean and anticlockwise when rich) and battery voltage (inner, blue)
-- **Values beside the rings**: throttle, fuel trim, **fuel consumption** and battery voltage, numbers in
+- **Three rings**: throttle (outer, yellow), battery voltage (middle, blue) and **long-term fuel trim** (inner, green; centred on 0 at the top, fills clockwise when the engine runs lean and anticlockwise when rich)
+- **Values beside the rings**: throttle, battery voltage, **fuel consumption** and fuel trim (`FT +3`%), numbers in
   a larger font with smaller units (`+3`%, `14.2`V)
 - **Fuel consumption**: km/L while moving, L/h when stopped, estimated from MAP, intake air
   temperature and RPM (no fuel-rate sensor needed)
@@ -27,7 +27,8 @@ that works with an ELM327 app should work.
   reading the car
 - **Smooth on a slow bus**: RPM is polled most often, and every value glides between readings like a needle
 - **Demo mode**: if the adapter isn't connected after 15 s, a realistic simulated drive plays
-  (including cruise control on the highway stretches) while it keeps retrying in the background
+  (including cruise control on the highway stretches) while it keeps retrying in the background.
+  Can be switched off, or set to always on, from the web page
 - **Cruise control**: a servo holds the throttle, set with a rotary encoder; the brake releases
   it. While it holds the throttle, a yellow `CRUISE` pill shows right of the Bluetooth icon
 - **Startup sweep**: every gauge rises to full and back, like a car's instrument cluster
@@ -176,8 +177,10 @@ The same page (in update mode) has:
 
 - **Rotation**: 0°, 90°, 180° or 270°, to match how the display is mounted. It turns the screen
   as soon as you save.
+- **Demo values**: Off, When the car isn't connected (the default) or Always (no OBD at all).
+  Saved in flash; takes effect after "Save & show gauge" or a restart.
 - **A colour picker for each arc and ring**: timing advance, MAP, coolant, intake air,
-  throttle, fuel trim and battery voltage. The ENG/AIR captions and the ring bullets follow their arc
+  throttle, battery voltage and fuel trim. The ENG/AIR captions and the ring bullets follow their arc
   or ring.
 
 Buttons:
@@ -244,7 +247,7 @@ sketch, so an idle position saved there carries over. Pins, travel limits and ti
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `kDemoMode` | `false` | `true` = always show the simulated drive (no car needed) |
+| `kDemoMode` | `false` | Default demo setting until one is saved on the web page: `true` = always demo, no car needed |
 | `kDemoFallbackMs` | `15000` | Switch to demo after this long without a connection (`0` = never) |
 | `OBD_USE_BLUETOOTH` | `1` | `1` = Bluetooth ELM327, `0` = WiFi ELM327 |
 | `kObdBluetoothName` / `kObdBluetoothPin` | `"OBDII"` / `"1234"` | Name shown when pairing on a phone, and its PIN (sometimes `0000`) |

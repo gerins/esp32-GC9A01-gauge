@@ -52,7 +52,7 @@ constexpr int32_t kColumnCaptionY = 96, kColumnValueY = 116, kColumnChipY = 136;
 // Rings + their values form one group, centred horizontally.
 constexpr int32_t kRingsX = 82, kRingsY = 158;
 constexpr int32_t kRingWidth = 7;
-constexpr int32_t kRingDiameters[] = {61, 45, 29};  // Throttle (outer), fuel trim, voltage (inner)
+constexpr int32_t kRingDiameters[] = {61, 45, 29};  // Throttle (outer), voltage, fuel trim (inner)
 // Four value rows (MAP, throttle, fuel, voltage) beside the rings, sitting slightly above centre.
 constexpr int32_t kStatX = 124, kStatFirstY = 130, kStatSpacing = 17;
 
@@ -85,7 +85,7 @@ lv_obj_t *voltStat, *trimStat, *throttleStat;
 lv_obj_t *fuelStat;  // No ring; grey bullet
 lv_obj_t *fuelUnit;  // "km/L" or "L/h", switches with speed
 lv_obj_t *coolantCaption, *intakeAirCaption;  // "ENG" / "AIR", coloured like their arcs
-lv_obj_t *ringBullets[3];                     // Bullets of the throttle, fuel trim and voltage rows
+lv_obj_t *ringBullets[3];                     // Bullets of the throttle, voltage and fuel trim rows
 
 /************************************************************************************
  *            Helpers
@@ -376,7 +376,7 @@ void create(lv_obj_t *screen) {
     coolantValue = makeSideColumn(screen, kLeftColumnX, "ENG", &coolantCaption, "\xC2\xB0" "C");
     intakeAirValue = makeSideColumn(screen, kRightColumnX, "AIR", &intakeAirCaption, "\xC2\xB0" "C");
 
-    // Concentric rings, full circles starting at 12 o'clock: throttle (outer), fuel trim, voltage (inner).
+    // Concentric rings, full circles starting at 12 o'clock: throttle (outer), voltage, fuel trim (inner).
     // The value rows beside them follow the same order top to bottom (fuel sits third, with no ring).
     for (int i = 0; i < 3; i++) {
         rings[i] = makeArc(screen, kRingsX, kRingsY, kRingDiameters[i], kRingWidth, kTrack);
@@ -385,12 +385,12 @@ void create(lv_obj_t *screen) {
     }
     // Fuel trim is centred on 0 at 12 o'clock: lean (+) fills clockwise, rich (-) anticlockwise.
     // Symmetrical mode fills from the middle of the track, so start the track at 6 o'clock.
-    lv_arc_set_rotation(rings[1], 90);
-    lv_arc_set_mode(rings[1], LV_ARC_MODE_SYMMETRICAL);
+    lv_arc_set_rotation(rings[2], 90);
+    lv_arc_set_mode(rings[2], LV_ARC_MODE_SYMMETRICAL);
     throttleStat = makeStatRow(screen, kStatFirstY, kTrack, nullptr, nullptr, &ringBullets[0]);
-    trimStat = makeStatRow(screen, kStatFirstY + kStatSpacing, kTrack, "%", nullptr, &ringBullets[1]);
+    voltStat = makeStatRow(screen, kStatFirstY + kStatSpacing, kTrack, "V", nullptr, &ringBullets[1]);
     fuelStat = makeStatRow(screen, kStatFirstY + 2 * kStatSpacing, kTextSecondary, "L/h", &fuelUnit);
-    voltStat = makeStatRow(screen, kStatFirstY + 3 * kStatSpacing, kTrack, "V", nullptr, &ringBullets[2]);
+    trimStat = makeStatRow(screen, kStatFirstY + 3 * kStatSpacing, kTrack, "%", nullptr, &ringBullets[2]);
 
     applyColors(theme::current());
     show(VehicleData{});
@@ -407,7 +407,7 @@ void applyColors(const GaugeColors &c) {
     text(coolantCaption, c.coolant);
     text(intakeAirCaption, c.intakeAir);
 
-    const uint32_t ringColors[3] = {c.throttle, c.fuelTrim, c.voltage};
+    const uint32_t ringColors[3] = {c.throttle, c.voltage, c.fuelTrim};
     for (int i = 0; i < 3; i++) {
         fill(rings[i], ringColors[i]);
         text(ringBullets[i], ringColors[i]);
@@ -487,17 +487,17 @@ void show(const VehicleData &d) {
     snprintf(text, sizeof(text), "%.0f", d.intakeAirTemp);
     setTextIfChanged(intakeAirValue, text);
 
-    // Rings, outer to inner: throttle, fuel trim, voltage
-    setArcFraction(rings[1], toFraction(d.fuelTrim, -config::kFuelTrimRange, config::kFuelTrimRange));
+    // Rings, outer to inner: throttle, voltage, fuel trim
+    setArcFraction(rings[2], toFraction(d.fuelTrim, -config::kFuelTrimRange, config::kFuelTrimRange));
     const long trim = lroundf(d.fuelTrim);
-    snprintf(text, sizeof(text), trim > 0 ? "+%ld" : "%ld", trim);  // "+3" lean, "-4" rich
+    snprintf(text, sizeof(text), trim > 0 ? "FT +%ld" : "FT %ld", trim);  // "FT +3" lean, "FT -4" rich
     setTextIfChanged(trimStat, text);
 
     setArcFraction(rings[0], toFraction(d.throttle, config::kThrottleMin, config::kThrottleMax));
     snprintf(text, sizeof(text), "%.0f%%", d.throttle);
     setTextIfChanged(throttleStat, text);
 
-    setArcFraction(rings[2], toFraction(d.batteryVoltage, config::kVoltMin, config::kVoltMax));
+    setArcFraction(rings[1], toFraction(d.batteryVoltage, config::kVoltMin, config::kVoltMax));
     snprintf(text, sizeof(text), "%.1f", d.batteryVoltage);
     setTextIfChanged(voltStat, text);
 

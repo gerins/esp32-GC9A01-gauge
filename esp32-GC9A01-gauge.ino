@@ -4,7 +4,7 @@
  *  Watch-style dashboard for OBD2 engine data (RPM, load, timing advance, coolant,
  *  intake air, battery voltage, MAP, throttle), drawn with LVGL 9 through TFT_eSPI.
  *  Data comes from an ELM327 adapter (WiFi or Bluetooth), or from animated fake values
- *  when config::kDemoMode is true.
+ *  when demo values are switched on (web page setting, default from config.h).
  *
  *  Setup:
  *    - Board: "ESP32 Dev Module", Partition Scheme: "Minimal SPIFFS (1.9MB APP with OTA/190KB SPIFFS)"
@@ -122,7 +122,8 @@ void setup() {
 // Real OBD data when the adapter is answering. If it hasn't answered for kDemoFallbackMs,
 // demo values instead (the OBD task keeps retrying in the background meanwhile).
 static VehicleData currentReading(uint32_t now) {
-    if (config::kDemoMode) return makeDemoData(now);
+    const theme::DemoMode demoMode = theme::demoMode();  // Set on the web page, saved in flash
+    if (demoMode == theme::DemoMode::Always) return makeDemoData(now);
 
     static uint32_t lastConnectedMs = 0;  // 0 = boot, so the timeout also covers the first connect
     const VehicleData real = obd::latest();
@@ -131,7 +132,8 @@ static VehicleData currentReading(uint32_t now) {
         return real;
     }
 
-    const bool fallBack = config::kDemoFallbackMs > 0 && now - lastConnectedMs >= config::kDemoFallbackMs;
+    const bool fallBack = demoMode == theme::DemoMode::WhenDisconnected && config::kDemoFallbackMs > 0 &&
+                          now - lastConnectedMs >= config::kDemoFallbackMs;
     if (!fallBack) return real;
 
     VehicleData demo = makeDemoData(now);
@@ -180,7 +182,7 @@ void loop() {
     static bool obdStarted = false;
     if (!obdStarted && update_mode::isDone()) {
         obdStarted = true;
-        if (!config::kDemoMode) obd::begin();
+        if (theme::demoMode() != theme::DemoMode::Always) obd::begin();
     }
     if (update_mode::isActive()) {
         lv_timer_handler();

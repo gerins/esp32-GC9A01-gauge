@@ -131,7 +131,7 @@ constexpr int32_t kRpmDisplayStep = 50;  // Round the big RPM number to this, so
  ************************************************************************************/
 constexpr int32_t kRpmRedline = 6500;  // Big RPM number turns red at or above this
 
-constexpr float kFuelTrimRange = 15;  // %: fuel trim ring is centred on 0 and full at -15 / +15
+constexpr float kFuelTrimRange = 10;  // %: fuel trim ring is centred on 0 and full at -10 / +10
 constexpr float kTimingMin = -10, kTimingMax = 40;         // degrees
 constexpr float kCoolantMin = 20, kCoolantMax = 120;
 // Tick marks on the coolant arc: between them is the engine's optimum range.

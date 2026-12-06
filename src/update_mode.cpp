@@ -147,7 +147,18 @@ void sendPage() {
                  degrees == theme::rotation() ? " selected" : "", degrees);
         page += option;
     }
-    page += "</select>Rotation (turns the whole screen)</label>\n<h2>Colours</h2>\n";
+    page += "</select>Rotation (turns the whole screen)</label>\n";
+
+    // Demo values drop-down, current value selected
+    page += "<label><select name=\"demo\">";
+    static const char *const kDemoOptions[] = {"Off", "When the car isn't connected", "Always (no OBD)"};
+    for (int i = 0; i < 3; i++) {
+        char option[80];
+        snprintf(option, sizeof(option), "<option value=\"%d\"%s>%s</option>", i,
+                 i == static_cast<int>(theme::demoMode()) ? " selected" : "", kDemoOptions[i]);
+        page += option;
+    }
+    page += "</select>Demo values</label>\n<h2>Colours</h2>\n";
 
     const GaugeColors &colors = theme::current();
     for (int i = 0; i < theme::kEntryCount; i++) {
@@ -205,7 +216,7 @@ void saveColors() {
     if (action == "reset") {
         theme::resetToDefaults();
         lv_display_set_rotation(lv_display_get_default(), theme::lvglRotation());
-        server.send(200, "text/plain", "Default colours and rotation restored.");
+        server.send(200, "text/plain", "Default colours, rotation and demo setting restored.");
         return;
     }
 
@@ -214,6 +225,12 @@ void saveColors() {
     if (rotation.length() > 0) {
         theme::saveRotation(static_cast<uint16_t>(rotation.toInt()));
         lv_display_set_rotation(lv_display_get_default(), theme::lvglRotation());
+    }
+
+    // Demo values: takes effect on the dashboard (after "Save & show gauge" or a restart).
+    const String demo = server.arg("demo");
+    if (demo.length() == 1 && demo[0] >= '0' && demo[0] <= '2') {
+        theme::saveDemoMode(static_cast<theme::DemoMode>(demo[0] - '0'));
     }
 
     GaugeColors colors = theme::current();

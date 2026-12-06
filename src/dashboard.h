@@ -16,7 +16,7 @@
 //   Centre .............. big RPM (red past the redline); below it "RPM" (or the trouble code
 //                         when the check engine light is on), the Bluetooth/WiFi icon (green = OBD adapter
 //                         connected), then a "CRUISE" / "IDLE SAVED" pill when relevant
-//   Concentric rings .... throttle (outer), long-term fuel trim (middle, centred on 0 at the top), battery voltage (inner), with values beside
+//   Concentric rings .... throttle (outer), battery voltage (middle), long-term fuel trim (inner, centred on 0 at the top), with values beside
 namespace dashboard {
 
 void create(lv_obj_t *screen);
