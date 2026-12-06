@@ -462,6 +462,7 @@ void show(const VehicleData &d) {
         const uint32_t color = cruiseEngaged ? kCruiseColor : theme::current().map;
         lv_obj_set_style_arc_color(mapEdge, lv_color_hex(color), LV_PART_INDICATOR);
         lv_obj_set_hidden(mapUnit, cruiseEngaged);  // "CC 40%" needs no unit
+        lv_obj_set_style_text_font(mapLabel, cruiseEngaged ? &font_bold_15 : &font_bold_16, LV_PART_MAIN);  // CC 1 px smaller
     }
     if (cruiseEngaged) {
         setArcFraction(mapEdge, toFraction(cruisePercent, 0, 100));
