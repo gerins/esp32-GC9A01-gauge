@@ -52,7 +52,7 @@ constexpr int32_t kColumnCaptionY = 96, kColumnValueY = 116, kColumnChipY = 136;
 // Rings + their values form one group, centred horizontally.
 constexpr int32_t kRingsX = 82, kRingsY = 158;
 constexpr int32_t kRingWidth = 7;
-constexpr int32_t kRingDiameters[] = {61, 45, 29};  // MAP (outer), throttle, voltage (inner)
+constexpr int32_t kRingDiameters[] = {61, 45, 29};  // Throttle (outer), fuel trim, voltage (inner)
 // Four value rows (MAP, throttle, fuel, voltage) beside the rings, sitting slightly above centre.
 constexpr int32_t kStatX = 124, kStatFirstY = 130, kStatSpacing = 17;
 
@@ -66,26 +66,26 @@ const lv_font_t *const smallFont = &lv_font_montserrat_14;  // Built-in; also ha
 const lv_font_t *const rpmFont = &font_bold_53;
 const lv_font_t *const valueFont = &font_bold_16;
 const lv_font_t *const statFont = &font_bold_15;      // Numbers beside the rings
-const lv_font_t *const unitFont = &font_bold_11;      // Units beside those numbers (kPa, V, km/L, L/h)
-const lv_font_t *const arcLabelFont = &font_bold_14;  // "ADV" (top) and "LOAD" (bottom) labels
+const lv_font_t *const unitFont = &font_bold_11;      // Units beside those numbers (%, V, km/L, L/h)
+const lv_font_t *const arcLabelFont = &font_bold_14;  // "ADV" label (top) and the pills
 
 /************************************************************************************
  *            Widgets
  ************************************************************************************/
-lv_obj_t *loadEdge, *timingEdge, *intakeAirEdge;
+lv_obj_t *mapEdge, *timingEdge, *intakeAirEdge;
 lv_obj_t *coolantEdge;
 lv_obj_t *rings[3];
 
-lv_obj_t *loadLabel, *timingLabel;
+lv_obj_t *mapLabel, *mapUnit, *timingLabel;  // mapUnit: smaller "kPa" after the MAP number
 lv_obj_t *linkIcon;  // Bluetooth or WiFi symbol, matching the OBD adapter type
 lv_obj_t *cruisePill, *cruiseLabel;  // Pill "CRUISE" while cruise holds the throttle, "IDLE SAVED" briefly after saving
 lv_obj_t *rpmLabel, *rpmCaption;  // Caption shows "RPM", or the trouble code when the check engine light is on
 lv_obj_t *coolantValue, *intakeAirValue;
-lv_obj_t *voltStat, *mapStat, *throttleStat;
+lv_obj_t *voltStat, *trimStat, *throttleStat;
 lv_obj_t *fuelStat;  // No ring; grey bullet
 lv_obj_t *fuelUnit;  // "km/L" or "L/h", switches with speed
 lv_obj_t *coolantCaption, *intakeAirCaption;  // "ENG" / "AIR", coloured like their arcs
-lv_obj_t *ringBullets[3];                     // Bullets of the MAP, throttle and voltage rows
+lv_obj_t *ringBullets[3];                     // Bullets of the throttle, fuel trim and voltage rows
 
 /************************************************************************************
  *            Helpers
@@ -318,12 +318,28 @@ void create(lv_obj_t *screen) {
     timingEdge = makeEdgeArc(screen, kTopStart, kTopEnd, kTrack, LV_ARC_MODE_NORMAL);
     createCoolantEdge(screen);
     intakeAirEdge = makeEdgeArc(screen, kRightStart, kRightEnd, kTrack, LV_ARC_MODE_REVERSE);
-    loadEdge = makeEdgeArc(screen, kBottomStart, kBottomEnd, kTrack, LV_ARC_MODE_REVERSE);
+    mapEdge = makeEdgeArc(screen, kBottomStart, kBottomEnd, kTrack, LV_ARC_MODE_REVERSE);
 
     timingLabel = makeLabel(screen, arcLabelFont, kTextSecondary, "ADV --");
     placeAt(timingLabel, kCenter, kTopLabelY);
-    loadLabel = makeLabel(screen, arcLabelFont, kTextSecondary, "LOAD --%");
-    placeAt(loadLabel, kCenter, kBottomLabelY);
+    // Bottom label: "45" with a smaller "kPa" after it, bottoms aligned, centred as a pair.
+    lv_obj_t *mapRow = lv_obj_create(screen);
+    lv_obj_remove_style_all(mapRow);
+    lv_obj_set_size(mapRow, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(mapRow, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(mapRow, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_END);
+    lv_obj_set_style_pad_column(mapRow, 2, LV_PART_MAIN);
+    lv_obj_set_clickable(mapRow, false);
+    // Always a grey pill (like the CC % and the °C chips), so the label reads the same in and out of cruise.
+    lv_obj_set_style_bg_color(mapRow, lv_color_hex(kChipBackground), LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(mapRow, LV_OPA_COVER, LV_PART_MAIN);
+    lv_obj_set_style_radius(mapRow, LV_RADIUS_CIRCLE, LV_PART_MAIN);
+    lv_obj_set_style_pad_hor(mapRow, 7, LV_PART_MAIN);
+    lv_obj_set_style_pad_ver(mapRow, 1, LV_PART_MAIN);
+    placeAt(mapRow, kCenter, kBottomLabelY);
+    mapLabel = makeLabel(mapRow, &font_bold_16, kTextPrimary, "--");  // Also shows "CC 40%" during cruise
+    mapUnit = makeLabel(mapRow, &font_bold_12, kTextPrimary, "kPa");  // font_bold_12 holds only these letters
+    lv_obj_set_style_translate_y(mapUnit, -1, LV_PART_MAIN);  // Smaller font has a smaller descender
 
     // Big RPM
     rpmLabel = makeLabel(screen, rpmFont, kTextPrimary, "0");
@@ -360,15 +376,19 @@ void create(lv_obj_t *screen) {
     coolantValue = makeSideColumn(screen, kLeftColumnX, "ENG", &coolantCaption, "\xC2\xB0" "C");
     intakeAirValue = makeSideColumn(screen, kRightColumnX, "AIR", &intakeAirCaption, "\xC2\xB0" "C");
 
-    // Concentric rings, full circles starting at 12 o'clock: MAP (outer), throttle, voltage (inner).
+    // Concentric rings, full circles starting at 12 o'clock: throttle (outer), fuel trim, voltage (inner).
     // The value rows beside them follow the same order top to bottom (fuel sits third, with no ring).
     for (int i = 0; i < 3; i++) {
         rings[i] = makeArc(screen, kRingsX, kRingsY, kRingDiameters[i], kRingWidth, kTrack);
         lv_arc_set_rotation(rings[i], 270);
         lv_arc_set_bg_angles(rings[i], 0, 360);
     }
-    mapStat = makeStatRow(screen, kStatFirstY, kTrack, "kPa", nullptr, &ringBullets[0]);
-    throttleStat = makeStatRow(screen, kStatFirstY + kStatSpacing, kTrack, nullptr, nullptr, &ringBullets[1]);
+    // Fuel trim is centred on 0 at 12 o'clock: lean (+) fills clockwise, rich (-) anticlockwise.
+    // Symmetrical mode fills from the middle of the track, so start the track at 6 o'clock.
+    lv_arc_set_rotation(rings[1], 90);
+    lv_arc_set_mode(rings[1], LV_ARC_MODE_SYMMETRICAL);
+    throttleStat = makeStatRow(screen, kStatFirstY, kTrack, nullptr, nullptr, &ringBullets[0]);
+    trimStat = makeStatRow(screen, kStatFirstY + kStatSpacing, kTrack, "%", nullptr, &ringBullets[1]);
     fuelStat = makeStatRow(screen, kStatFirstY + 2 * kStatSpacing, kTextSecondary, "L/h", &fuelUnit);
     voltStat = makeStatRow(screen, kStatFirstY + 3 * kStatSpacing, kTrack, "V", nullptr, &ringBullets[2]);
 
@@ -381,13 +401,13 @@ void applyColors(const GaugeColors &c) {
     auto text = [](lv_obj_t *label, uint32_t color) { lv_obj_set_style_text_color(label, lv_color_hex(color), LV_PART_MAIN); };
 
     fill(timingEdge, c.timing);
-    fill(loadEdge, cruiseEngaged ? kCruiseColor : c.load);
+    fill(mapEdge, cruiseEngaged ? kCruiseColor : c.map);
     fill(coolantEdge, c.coolant);
     fill(intakeAirEdge, c.intakeAir);
     text(coolantCaption, c.coolant);
     text(intakeAirCaption, c.intakeAir);
 
-    const uint32_t ringColors[3] = {c.map, c.throttle, c.voltage};
+    const uint32_t ringColors[3] = {c.throttle, c.fuelTrim, c.voltage};
     for (int i = 0; i < 3; i++) {
         fill(rings[i], ringColors[i]);
         text(ringBullets[i], ringColors[i]);
@@ -434,28 +454,23 @@ void show(const VehicleData &d) {
     showFault(d.faultCount, d.faultCode);
     showRpm(d.rpm);
 
-    // Bottom: engine load, or the cruise throttle percentage (arc in cruise yellow) while cruise holds.
+    // Bottom: manifold pressure, or the cruise throttle percentage (arc in cruise yellow) while cruise holds.
+    // The label is a grey pill either way: "45 kPa" or "CC 40%".
     static bool bottomShowsCruise = false;
     if (cruiseEngaged != bottomShowsCruise) {
         bottomShowsCruise = cruiseEngaged;
-        const uint32_t color = cruiseEngaged ? kCruiseColor : theme::current().load;
-        lv_obj_set_style_arc_color(loadEdge, lv_color_hex(color), LV_PART_INDICATOR);
-        lv_obj_set_style_text_color(loadLabel, lv_color_hex(cruiseEngaged ? kTextPrimary : kTextSecondary), LV_PART_MAIN);
-        // While cruising the label becomes a grey pill (like the °C chips); it stays centred as it grows.
-        lv_obj_set_style_bg_color(loadLabel, lv_color_hex(kChipBackground), LV_PART_MAIN);
-        lv_obj_set_style_bg_opa(loadLabel, cruiseEngaged ? LV_OPA_COVER : LV_OPA_TRANSP, LV_PART_MAIN);
-        lv_obj_set_style_radius(loadLabel, LV_RADIUS_CIRCLE, LV_PART_MAIN);
-        lv_obj_set_style_pad_hor(loadLabel, cruiseEngaged ? 7 : 0, LV_PART_MAIN);
-        lv_obj_set_style_pad_ver(loadLabel, cruiseEngaged ? 1 : 0, LV_PART_MAIN);
+        const uint32_t color = cruiseEngaged ? kCruiseColor : theme::current().map;
+        lv_obj_set_style_arc_color(mapEdge, lv_color_hex(color), LV_PART_INDICATOR);
+        lv_obj_set_hidden(mapUnit, cruiseEngaged);  // "CC 40%" needs no unit
     }
     if (cruiseEngaged) {
-        setArcFraction(loadEdge, toFraction(cruisePercent, 0, 100));
+        setArcFraction(mapEdge, toFraction(cruisePercent, 0, 100));
         snprintf(text, sizeof(text), "CC %d%%", cruisePercent);
     } else {
-        setArcFraction(loadEdge, toFraction(d.engineLoad, config::kLoadMin, config::kLoadMax));
-        snprintf(text, sizeof(text), "LOAD %.0f%%", d.engineLoad);
+        setArcFraction(mapEdge, toFraction(d.manifoldPressure, config::kMapMin, config::kMapMax));
+        snprintf(text, sizeof(text), "%.0f", d.manifoldPressure);
     }
-    setTextIfChanged(loadLabel, text);
+    setTextIfChanged(mapLabel, text);
 
     // Top: timing advance
     setArcFraction(timingEdge, toFraction(d.timingAdvance, config::kTimingMin, config::kTimingMax));
@@ -472,12 +487,13 @@ void show(const VehicleData &d) {
     snprintf(text, sizeof(text), "%.0f", d.intakeAirTemp);
     setTextIfChanged(intakeAirValue, text);
 
-    // Rings, outer to inner: MAP, throttle, voltage
-    setArcFraction(rings[0], toFraction(d.manifoldPressure, config::kMapMin, config::kMapMax));
-    snprintf(text, sizeof(text), "%.0f", d.manifoldPressure);
-    setTextIfChanged(mapStat, text);
+    // Rings, outer to inner: throttle, fuel trim, voltage
+    setArcFraction(rings[1], toFraction(d.fuelTrim, -config::kFuelTrimRange, config::kFuelTrimRange));
+    const long trim = lroundf(d.fuelTrim);
+    snprintf(text, sizeof(text), trim > 0 ? "+%ld" : "%ld", trim);  // "+3" lean, "-4" rich
+    setTextIfChanged(trimStat, text);
 
-    setArcFraction(rings[1], toFraction(d.throttle, config::kThrottleMin, config::kThrottleMax));
+    setArcFraction(rings[0], toFraction(d.throttle, config::kThrottleMin, config::kThrottleMax));
     snprintf(text, sizeof(text), "%.0f%%", d.throttle);
     setTextIfChanged(throttleStat, text);
 

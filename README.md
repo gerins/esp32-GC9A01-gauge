@@ -12,13 +12,13 @@ that works with an ELM327 app should work.
 ## Features
 
 - **Big RPM** in the centre, turning red past the redline
-- **Four edge arcs**: timing advance (top), engine load (bottom; shows the cruise throttle % while cruise is on), coolant temperature (left, red)
+- **Four edge arcs**: timing advance (top), manifold pressure, MAP (bottom; shows the cruise throttle % while cruise is on), coolant temperature (left, red)
   and intake air temperature (right)
 - **Coolant optimum marks**: two white ticks on the coolant arc at 78 °C (thermostat opens) and
   95 °C. Fill ending between them = engine at its best temperature
-- **Three rings**: MAP (outer, orange), throttle (middle, yellow) and battery voltage (inner, blue)
-- **Values beside the rings**: MAP, throttle, **fuel consumption** and battery voltage, numbers in
-  a larger font with smaller units (`82`kPa, `14.2`V)
+- **Three rings**: throttle (outer, yellow), **long-term fuel trim** (middle, green; centred on 0 at the top, fills clockwise when the engine runs lean and anticlockwise when rich) and battery voltage (inner, blue)
+- **Values beside the rings**: throttle, fuel trim, **fuel consumption** and battery voltage, numbers in
+  a larger font with smaller units (`+3`%, `14.2`V)
 - **Fuel consumption**: km/L while moving, L/h when stopped, estimated from MAP, intake air
   temperature and RPM (no fuel-rate sensor needed)
 - **Check-engine light**: the "RPM" caption is replaced by the trouble code, e.g. `⚠ P0301 +1`
@@ -176,8 +176,8 @@ The same page (in update mode) has:
 
 - **Rotation**: 0°, 90°, 180° or 270°, to match how the display is mounted. It turns the screen
   as soon as you save.
-- **A colour picker for each arc and ring**: timing advance, engine load, coolant, intake air,
-  MAP, throttle and battery voltage. The ENG/AIR captions and the ring bullets follow their arc
+- **A colour picker for each arc and ring**: timing advance, MAP, coolant, intake air,
+  throttle, fuel trim and battery voltage. The ENG/AIR captions and the ring bullets follow their arc
   or ring.
 
 Buttons:
@@ -213,7 +213,7 @@ Controls:
 
 | Action | What happens | Gauge shows |
 |---|---|---|
-| Rotate the encoder | Throttle moves 2° per click | yellow `CRUISE` pill, and the bottom arc turns yellow with a grey `CC 40%` pill instead of load |
+| Rotate the encoder | Throttle moves 2° per click | yellow `CRUISE` pill, and the bottom arc turns yellow with a grey `CC 40%` pill instead of MAP |
 | **Press** (under 4 s) while cruise holds the throttle | Remembers the position and releases to idle | pill disappears |
 | **Press** again (brake released) | Resumes the remembered position; ignored while the brake is pressed | `CRUISE` pill |
 | **Hold 4 s** | Saves the current position as the new idle | blue `✓ IDLE SAVED` pill for 2 s |
@@ -312,7 +312,7 @@ in total. Three tricks keep the gauge responsive:
    |---|---|
    | RPM | every other request (~5 per second) |
    | Throttle, MAP, speed | ~1 per second each |
-   | Coolant, intake air, timing, load | every 1–2 seconds |
+   | Coolant, intake air, timing, fuel trim | every 1–2 seconds |
    | Battery voltage (`ATRV`) | once per second, measured by the adapter, so no K-line time |
    | Trouble codes | every 10 seconds |
 
@@ -328,7 +328,7 @@ PIDs the car doesn't support are detected (`NO DATA`) and skipped after three tr
 | Gauge | PID | Formula |
 |---|---|---|
 | RPM | `010C` | (A×256 + B) / 4 |
-| Engine load | `0104` | A × 100 / 255 % |
+| Long-term fuel trim | `0107` | A × 100 / 128 − 100 % (+ = adding fuel / lean, − = rich) |
 | Timing advance | `010E` | A / 2 − 64 ° |
 | Coolant temperature | `0105` | A − 40 °C |
 | Intake air temperature | `010F` | A − 40 °C |

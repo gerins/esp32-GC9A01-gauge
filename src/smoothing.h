@@ -36,7 +36,7 @@ class VehicleDataSmoother {
         shown.rpm = lroundf(rpm_.update(target.rpm, elapsedMs, fast));
         shown.throttle = throttle_.update(target.throttle, elapsedMs, fast);
         shown.manifoldPressure = map_.update(target.manifoldPressure, elapsedMs, fast);
-        shown.engineLoad = load_.update(target.engineLoad, elapsedMs, slow);
+        shown.fuelTrim = trim_.update(target.fuelTrim, elapsedMs, slow);
         shown.timingAdvance = timing_.update(target.timingAdvance, elapsedMs, slow);
         shown.coolantTemp = coolant_.update(target.coolantTemp, elapsedMs, slow);
         shown.intakeAirTemp = intakeAir_.update(target.intakeAirTemp, elapsedMs, slow);
@@ -50,5 +50,5 @@ class VehicleDataSmoother {
     // Fuel use jumps around with every throttle movement (and drops to 0 when coasting),
     // so it's smoothed more heavily than the other values to stay readable.
     static constexpr float kFuelSmoothingMs = 1500;
-    Smoother rpm_, throttle_, map_, load_, timing_, coolant_, intakeAir_, voltage_, speed_, fuel_;
+    Smoother rpm_, throttle_, map_, trim_, timing_, coolant_, intakeAir_, voltage_, speed_, fuel_;
 };

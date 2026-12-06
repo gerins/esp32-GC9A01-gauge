@@ -10,7 +10,7 @@ struct VehicleData {
     bool adapterConnected = false;  // Linked to the ELM327 adapter, but the car isn't answering (yet)
     bool obdConnecting = false; // No link to the adapter yet, still trying
     int32_t rpm = 0;            // PID 0x0C, engine speed (rpm)
-    float engineLoad = 0;       // PID 0x04, calculated engine load (%)
+    float fuelTrim = 0;         // PID 0x07, long-term fuel trim bank 1 (%; + = ECU adding fuel, - = removing)
     float timingAdvance = 0;    // PID 0x0E, ignition timing advance (degrees before TDC)
     float coolantTemp = 0;      // PID 0x05, engine coolant temperature (C)
     float intakeAirTemp = 0;    // PID 0x0F, intake air temperature (C)

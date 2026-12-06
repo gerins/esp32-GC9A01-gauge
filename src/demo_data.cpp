@@ -191,7 +191,8 @@ VehicleData makeDemoData(uint32_t nowMs) {
     if (engineBraking) map = 21;
     d.manifoldPressure = fminf(99, map + 1.0f * noise());
 
-    d.engineLoad = fminf(100, d.manifoldPressure * 0.95f + 2 * noise());
+    // Long-term fuel trim: learned slowly, so it barely moves; a healthy engine sits near 0.
+    d.fuelTrim = 2.5f + 1.5f * sinf(nowMs / 60000.0f) + 0.2f * noise();
 
     // Timing advance: more at light load and higher rpm, less when the engine works hard.
     float timing = 8 + fminf(s.rpm / 220, 22) - (d.manifoldPressure - 30) * 0.2f;

@@ -10,7 +10,7 @@
 // Polling priority (K-line manages roughly 8-12 requests per second in total):
 //   - RPM ............................ every other request (~5 per second)
 //   - Throttle, MAP, speed ........... about 1 per second each
-//   - Coolant, intake air, timing, load  about every 1-2 seconds each
+//   - Coolant, intake air, timing, fuel trim  about every 1-2 seconds each
 //   - Battery voltage (ELM327 "ATRV") once per second; measured by the adapter, no K-line time
 //   - Trouble codes .................. every 10 seconds
 namespace obd {

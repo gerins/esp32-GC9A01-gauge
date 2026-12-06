@@ -20,9 +20,10 @@ Add-Type -AssemblyName PresentationCore, WindowsBase
 $ascii = @(32..126) + @(0xB0)  # Printable ASCII + degree sign
 $fonts = @(
     @{ Size = 53; Chars = @(48..57) },  # Big RPM number: digits only
-    @{ Size = 16; Chars = $ascii },     # ENG/AIR values, trouble code caption
+    @{ Size = 16; Chars = $ascii },     # ENG/AIR values, trouble code caption, MAP number
     @{ Size = 15; Chars = $ascii },     # Numbers beside the rings
-    @{ Size = 14; Chars = $ascii },     # ADV / LOAD labels
+    @{ Size = 14; Chars = $ascii },     # ADV label, pills
+    @{ Size = 12; Chars = @(80, 97, 107) },  # "kPa" after the MAP number (only these letters, to save flash)
     @{ Size = 11; Chars = $ascii }      # Units (kPa, V, km/L, L/h)
 )
 

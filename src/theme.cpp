@@ -6,11 +6,11 @@ namespace theme {
 
 const Entry kEntries[] = {
     {"timing", "Timing advance (top arc)", &GaugeColors::timing},
-    {"load", "Engine load (bottom arc)", &GaugeColors::load},
+    {"map", "MAP (bottom arc)", &GaugeColors::map},
     {"coolant", "Coolant temperature (left arc)", &GaugeColors::coolant},
     {"intakeAir", "Intake air temperature (right arc)", &GaugeColors::intakeAir},
-    {"map", "MAP (outer ring)", &GaugeColors::map},
-    {"throttle", "Throttle (middle ring)", &GaugeColors::throttle},
+    {"throttle", "Throttle (outer ring)", &GaugeColors::throttle},
+    {"trim", "Fuel trim (middle ring)", &GaugeColors::fuelTrim},
     {"voltage", "Battery voltage (inner ring)", &GaugeColors::voltage},
 };
 const int kEntryCount = sizeof(kEntries) / sizeof(kEntries[0]);

@@ -154,7 +154,7 @@ static bool startupSweep(uint32_t now, VehicleData &out) {
 
     out = VehicleData{};
     out.rpm = lroundf(at(0, config::kRpmRedline));
-    out.engineLoad = at(config::kLoadMin, config::kLoadMax);
+    out.fuelTrim = at(0, config::kFuelTrimRange);  // Ring fills from the top toward full lean
     out.timingAdvance = at(config::kTimingMin, config::kTimingMax);
     out.coolantTemp = at(config::kCoolantMin, config::kCoolantMax);
     out.intakeAirTemp = at(config::kIntakeAirMin, config::kIntakeAirMax);
