@@ -24,7 +24,10 @@ VehicleData latest();
 // The Bluetooth adapter address remembered in flash by auto-detect ("" if none).
 String rememberedAdapter();
 
-// Clears the remembered address. On the next start the address in config.h is tried first,
+// The car protocol saved after the last successful connection, e.g. "KWP2000 fast init" ("" if none).
+const char *savedProtocolName();
+
+// Clears the remembered address and car protocol. On the next start the address in config.h is tried first,
 // then a scan if that fails.
 void forgetAdapter();
 

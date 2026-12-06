@@ -169,6 +169,12 @@ void sendPage() {
                   (config::kObdBluetoothAddress[0] ? config::kObdBluetoothAddress : "none") +
                   "</b> from config.h, then scans for one.";
     }
+    const char *protocol = obd::savedProtocolName();
+    if (protocol[0]) {
+        adapter += String("<br>Saved car protocol: <b>") + protocol + "</b>. Tried first; the others are still tried if it fails.";
+    } else {
+        adapter += "<br>No car protocol saved yet. It is saved after the first successful connection to the car.";
+    }
     page.replace("%ADAPTER%", adapter);
 
     server.sendHeader("Connection", "close");
@@ -186,7 +192,7 @@ void forgetAdapter() {
         return;
     }
     obd::forgetAdapter();
-    server.send(200, "text/plain", "Adapter forgotten. Next start: the address in config.h first, then a scan.");
+    server.send(200, "text/plain", "Adapter and car protocol forgotten. Next start: the address in config.h first, then a scan.");
 }
 
 void saveColors() {

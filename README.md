@@ -192,9 +192,9 @@ Settings are stored in the ESP32's flash, so they survive power-off and firmware
 Cruise control is locked to idle while the gauge is in update mode.
 
 **OBD adapter**: shows the Bluetooth adapter address the gauge remembered (from auto-detect),
-or that none is remembered. **Forget adapter** clears it: on the next start the gauge tries the
-address in `config.h` first, then scans for an adapter and remembers the one that answers.
-Useful after switching to a different adapter.
+or that none is remembered, and the saved car protocol (e.g. KWP2000 fast init). **Forget adapter** clears it, together with the remembered car
+protocol: on the next start the gauge tries the address in `config.h` first, then scans for an
+adapter and remembers the one that answers. Useful after switching to a different adapter or car.
 
 ## Cruise control
 
@@ -293,7 +293,7 @@ At every start the Serial Monitor prints why the ESP32 last restarted (`power on
 There is no setup screen. The ESP32 connects on its own using the settings in `config.h`:
 
 1. On power-up it connects to the Bluetooth adapter by address: the last one that worked (remembered in flash), else the one in `config.h`. If that fails 3 times it scans for an adapter (by name, or an `00:1D:A5…` address), and remembers the one that answers. A replacement adapter is found by itself.
-2. It sets up the ELM327 for speed (`ATE0 ATL0 ATS0 ATH0 ATAT2`) and auto-detects the protocol (`ATSP0`).
+2. It sets up the ELM327 (`ATE0 ATL0 ATS0 ATH0 ATAT1`) and auto-detects the protocol (`ATSP0`). If the car doesn't answer, it tries each K-line protocol in turn (KWP2000 fast, KWP2000 slow, ISO 9141-2); the serial log shows each raw `0100` reply. The protocol that works is saved in flash and tried first on the next start; if it fails, every other attempt uses it and the attempts in between try the others.
 3. The first request (`0100`) triggers the K-line "bus init", which can take a few seconds.
 4. If anything fails it retries every few seconds, forever, so the order in which you plug in the
    adapter, turn on the ignition and power the ESP32 doesn't matter.
@@ -317,7 +317,7 @@ in total. Three tricks keep the gauge responsive:
    | Trouble codes | every 10 seconds |
 
 2. **Faster requests**: a trailing `1` (e.g. `010C1`) tells the ELM327 to reply as soon as the
-   answer arrives instead of waiting out a timeout. Adaptive timing (`ATAT2`) shortens it further.
+   answer arrives instead of waiting out a timeout. Adaptive timing (`ATAT1`) shortens it further.
 3. **Smoothing**: the screen redraws ~30 times a second and each value glides toward its latest
    reading. RPM is rounded to the nearest 50 so the last digits don't flicker.
 

@@ -13,7 +13,7 @@ class Elm327 {
     // Returns false on timeout.
     bool command(const char *command, char *response, size_t responseSize, uint32_t timeoutMs);
 
-    // Speed-oriented setup: no echo/spaces/headers, aggressive adaptive timing, auto protocol.
+    // Setup: no echo/spaces/headers, normal adaptive timing, auto protocol.
     // Returns false if the adapter doesn't answer.
     bool setup();
 
@@ -22,8 +22,15 @@ class Elm327 {
     enum class CarStatus { Answering, NotAnswering, AdapterSilent };
     CarStatus detectCar();
 
+    // The raw reply to the last detectCar() request, for the serial log.
+    const char *lastReply() const { return lastReply_; }
+
+    // "ATSP<protocol>": '0' = automatic, '3' = ISO 9141-2, '4' = KWP2000 slow init, '5' = KWP2000 fast init.
+    bool setProtocol(char protocol);
+
    private:
     Stream *stream_ = nullptr;
+    char lastReply_[96] = "";
 };
 
 // Helpers for parsing ELM327 replies.

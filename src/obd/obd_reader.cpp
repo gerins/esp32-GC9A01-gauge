@@ -7,9 +7,10 @@
 #include "../../config.h"
 #include "elm327.h"
 
+#include <Preferences.h>
+
 #if OBD_USE_BLUETOOTH
 #include <BluetoothSerial.h>
-#include <Preferences.h>
 #else
 #include <WiFi.h>
 #endif
@@ -265,13 +266,70 @@ void pollLoop() {
     }
 }
 
+// Protocols tried while the car doesn't answer: automatic first, then each K-line variant forced,
+// since cheap ELM327 clones often fail the automatic search on K-line cars.
+constexpr char kProtocols[] = {'0', '5', '4', '3'};
+constexpr const char *kProtocolNames[] = {"automatic", "KWP2000 fast init", "KWP2000 slow init", "ISO 9141-2"};
+constexpr int kProtocolCount = sizeof(kProtocols);
+
+int protocolIndex(char protocol) {
+    for (int i = 0; i < kProtocolCount; i++) {
+        if (kProtocols[i] == protocol) return i;
+    }
+    return -1;
+}
+
+// The protocol that last worked, saved in flash (index into kProtocols; 0 = none saved).
+int savedProtocol() {
+    Preferences prefs;
+    if (!prefs.begin("obd", true)) return 0;
+    const int index = protocolIndex(static_cast<char>(prefs.getUChar("proto", '0')));
+    prefs.end();
+    return index > 0 ? index : 0;
+}
+
+void saveProtocol(int index) {
+    Preferences prefs;
+    if (!prefs.begin("obd", false)) return;
+    prefs.putUChar("proto", static_cast<uint8_t>(kProtocols[index]));
+    prefs.end();
+    Serial.printf("OBD: saved protocol %s for next time\n", kProtocolNames[index]);
+}
+
+// Prints a reply on one line, e.g. "SEARCHING... | UNABLETOCONNECT".
+void logReply(const char *label, const char *reply) {
+    char line[100];
+    size_t n = 0;
+    for (const char *p = reply; *p && n + 3 < sizeof(line); p++) {
+        if (*p == '\n') {
+            if (n > 0 && p[1]) { line[n++] = ' '; line[n++] = '|'; line[n++] = ' '; }
+        } else {
+            line[n++] = *p;
+        }
+    }
+    line[n] = '\0';
+    Serial.printf("OBD: %s -> %s\n", label, line);
+}
+
 // Adapter connected: keep the link open and ask the car until it answers, then read it.
 // Returns when the adapter itself stops answering or the link drops.
+// With a saved protocol, every other attempt uses it, so it's tried promptly when the ignition
+// comes on even after a long wait; the attempts in between go through the other protocols.
 void serveAdapter() {
     bool loggedWaiting = false;
+    int saved = savedProtocol();
+    int protocol = saved;
+    int attempt = 0, nextOther = saved == 0 ? 1 : 0;  // Automatic was just tried when nothing is saved
+    if (protocol != 0) {
+        Serial.printf("OBD: using saved protocol %s\n", kProtocolNames[protocol]);
+        if (!elm.setProtocol(kProtocols[protocol])) return;
+    }
     while (transportConnected()) {
-        if (!loggedWaiting) Serial.println("OBD: asking the car (K-line start-up can take a few seconds)...");
-        switch (elm.detectCar()) {
+        Serial.printf("OBD: asking the car, protocol %s (K-line start-up can take several seconds)...\n",
+                      kProtocolNames[protocol]);
+        const Elm327::CarStatus status = elm.detectCar();
+        logReply("0100", elm.lastReply());
+        switch (status) {
             case Elm327::CarStatus::AdapterSilent:
                 Serial.println("OBD: adapter stopped answering");
                 return;
@@ -279,13 +337,32 @@ void serveAdapter() {
             case Elm327::CarStatus::NotAnswering:
                 if (!loggedWaiting) Serial.println("OBD: adapter connected, car not answering yet (ignition on?)");
                 loggedWaiting = true;
+                attempt++;
+                if (saved != 0 && attempt % 2 == 0) {
+                    protocol = saved;
+                } else {
+                    protocol = nextOther++ % kProtocolCount;
+                    if (protocol == saved && saved != 0) protocol = nextOther++ % kProtocolCount;
+                }
+                if (!elm.setProtocol(kProtocols[protocol])) return;
                 // The adapter's own voltage reading works without a car, so show it meanwhile.
                 if (!readBatteryVoltage()) return;
                 vTaskDelay(pdMS_TO_TICKS(2000));
                 break;
 
-            case Elm327::CarStatus::Answering:
-                Serial.println("OBD: car connected, reading data");
+            case Elm327::CarStatus::Answering: {
+                Serial.printf("OBD: car connected (protocol %s), reading data\n", kProtocolNames[protocol]);
+                // Ask which protocol it actually uses (e.g. "A5" after an automatic search) and save it.
+                if (elm.command("ATDPN", reply, sizeof(reply), 1000)) {
+                    logReply("protocol number", reply);
+                    const char *digit = strpbrk(reply, "0123456789");
+                    const int actual = digit ? protocolIndex(*digit) : -1;
+                    if (actual > 0) protocol = actual;
+                }
+                if (protocol != 0 && protocol != saved) {
+                    saveProtocol(protocol);
+                    saved = protocol;
+                }
                 memset(noDataCount, 0, sizeof(noDataCount));
                 update([](VehicleData &d) { d.obdConnected = true; });
                 pollLoop();  // Until requests keep failing (ignition off, link lost)
@@ -298,7 +375,9 @@ void serveAdapter() {
                 loggedWaiting = false;
                 // After a failure the ELM327 may be stuck mid-request: reset it before asking again.
                 if (!elm.setup()) return;
+                if (protocol != 0 && !elm.setProtocol(kProtocols[protocol])) return;  // Keep the one that worked
                 break;
+            }
         }
     }
 }
@@ -347,6 +426,11 @@ VehicleData latest() {
     return copy;
 }
 
+const char *savedProtocolName() {
+    const int index = savedProtocol();
+    return index > 0 ? kProtocolNames[index] : "";
+}
+
 #if OBD_USE_BLUETOOTH
 String rememberedAdapter() { return rememberedAddress(); }
 
@@ -354,10 +438,11 @@ void forgetAdapter() {
     Preferences prefs;
     if (prefs.begin("obd", false)) {
         prefs.remove("addr");
+        prefs.remove("proto");  // A new adapter (or car) may need a different protocol
         prefs.end();
     }
     targetAddress = config::kObdBluetoothAddress;  // In case the task is running this session
-    Serial.println("OBD: remembered adapter forgotten");
+    Serial.println("OBD: remembered adapter and protocol forgotten");
 }
 #else
 String rememberedAdapter() { return String(); }

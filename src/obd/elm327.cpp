@@ -41,7 +41,7 @@ bool Elm327::setup() {
         "ATL0",   // No extra linefeeds
         "ATS0",   // No spaces between bytes
         "ATH0",   // No headers
-        "ATAT2",  // Aggressive adaptive timing: shortest wait after each reply
+        "ATAT1",  // Normal adaptive timing (the aggressive ATAT2 makes slow K-line ECUs miss replies)
         "ATSP0",  // Detect the protocol automatically (K-line ISO 9141 / KWP2000 on older cars)
     };
     for (const char *cmd : kSetup) {
@@ -50,13 +50,26 @@ bool Elm327::setup() {
     return true;
 }
 
+bool Elm327::setProtocol(char protocol) {
+    char cmd[6] = "ATSP?";
+    cmd[4] = protocol;
+    char reply[16];
+    return command(cmd, reply, sizeof(reply), 1000);
+}
+
 Elm327::CarStatus Elm327::detectCar() {
-    char reply[64];
     // First real request: makes the ELM327 run the slow K-line "bus init" and lock the protocol.
     // With no car (or ignition off) the adapter answers "UNABLE TO CONNECT" / "BUS INIT: ERROR".
-    if (!command("0100", reply, sizeof(reply), 15000)) return CarStatus::AdapterSilent;
+    // Automatic search through every K-line variant can take 15-20 s on cheap clones.
+    if (!command("0100", lastReply_, sizeof(lastReply_), 30000)) {
+        // Still searching or stuck: any new command stops the search. If it answers that,
+        // the adapter is alive and the car just didn't reply.
+        char reply[32];
+        strcpy(lastReply_, "(no reply in 30 s)");
+        return command("ATI", reply, sizeof(reply), 3000) ? CarStatus::NotAnswering : CarStatus::AdapterSilent;
+    }
     uint8_t data[4];
-    return elm::parseMode01(reply, 0x00, data, 4) == 4 ? CarStatus::Answering : CarStatus::NotAnswering;
+    return elm::parseMode01(lastReply_, 0x00, data, 4) == 4 ? CarStatus::Answering : CarStatus::NotAnswering;
 }
 
 namespace elm {
